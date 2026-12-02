@@ -134,5 +134,3 @@ next-env.d.ts
 backend/prisma/dev.db
 prisma/dev.db
 staged.diff
-git-history.zip
-git-history.txt
