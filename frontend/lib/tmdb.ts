@@ -43,6 +43,20 @@ export type TmdbVideo = {
   key: string;
 };
 
+export type MovieDetails = Movie & {
+  vote_average?: number;
+  genres?: Array<{ id: number; name: string }>;
+  credits?: {
+    cast?: Array<{ id: number; name: string; character?: string }>;
+  };
+  similar?: {
+    results?: Movie[];
+  };
+  videos?: {
+    results?: TmdbVideo[];
+  };
+};
+
 export const fetchMovieVideos = async (
   movieId: number,
 ): Promise<TmdbVideo[]> => {
@@ -53,12 +67,28 @@ export const fetchMovieVideos = async (
   return data.results ?? [];
 };
 
+export const pickPreferredTrailerKey = (videos: TmdbVideo[]): string | null => {
+  const ytVideos = videos.filter((v) => v.site === "YouTube");
+  const preferred =
+    ytVideos.find((v) => v.type === "Trailer") ??
+    ytVideos.find((v) => v.type === "Teaser") ??
+    ytVideos.find((v) => v.type === "Clip") ??
+    ytVideos[0];
+  return preferred?.key ?? null;
+};
+
 export const fetchMovieTrailerKey = async (
   movieId: number,
 ): Promise<string | null> => {
   const videos = await fetchMovieVideos(movieId);
-  const trailer = videos.find(
-    (v) => v.type === "Trailer" && v.site === "YouTube",
+  return pickPreferredTrailerKey(videos);
+};
+
+export const fetchMovieDetails = async (
+  movieId: number,
+): Promise<MovieDetails> => {
+  const res = await fetch(
+    `${BASE_URL}/movie/${movieId}?api_key=${API_KEY}&append_to_response=credits,similar,videos`,
   );
-  return trailer?.key ?? null;
+  return res.json();
 };
