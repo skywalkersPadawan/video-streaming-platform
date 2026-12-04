@@ -1,32 +1,51 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Image from "next/image";
-import { getMyList, removeFromMyList } from "@/lib/api";
-import type { Movie } from "@/lib/tmdb";
+import Link from "next/link";
+import Navbar from "@/components/Navbar";
+import Footer from "@/components/Footer";
+import MovieRowCard from "@/components/MovieRowCard";
+import MovieDetailModal from "@/components/MovieDetailModal";
+import Toast, { type ToastState } from "@/components/Toast";
+import { addToMyList, getMyList, removeFromMyList } from "@/lib/api";
+import { fetchMovieById, type Movie } from "@/lib/tmdb";
 
 export default function MyListPage() {
   const [movies, setMovies] = useState<Movie[]>([]);
+  const [myListIds, setMyListIds] = useState<number[]>([]);
+  const [selectedMovie, setSelectedMovie] = useState<Movie | null>(null);
   const [loading, setLoading] = useState(true);
+  const [needsAuth, setNeedsAuth] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [toast, setToast] = useState<ToastState>(null);
 
   useEffect(() => {
     const load = async () => {
+      const token =
+        typeof window !== "undefined"
+          ? localStorage.getItem("access_token")
+          : null;
+
+      if (!token) {
+        setNeedsAuth(true);
+        setLoading(false);
+        return;
+      }
+
       try {
         const list = (await getMyList()) as Array<{ movieId: number }>;
-
         const movieIds = list.map((item) => item.movieId);
+        setMyListIds(movieIds);
 
-        // Fetch details for each movie
         const results = await Promise.all(
-          movieIds.map((id: number) =>
-            fetch(
-              `https://api.themoviedb.org/3/movie/${id}?api_key=${process.env.NEXT_PUBLIC_TMDB_API_KEY}`,
-            ).then((res) => res.json()),
-          ),
+          movieIds.map((id) => fetchMovieById(id).catch(() => null)),
         );
 
-        setMovies(results);
+        setMovies(
+          results.filter(
+            (m): m is Movie => Boolean(m && m.id && m.poster_path),
+          ),
+        );
       } catch (err) {
         console.error(err);
         setError("Failed to load your list. Please try again.");
@@ -38,68 +57,99 @@ export default function MyListPage() {
     load();
   }, []);
 
-  if (error) {
-    return (
-      <div className="bg-black text-white min-h-screen p-4 sm:p-6 lg:p-10">
-        <h1 className="text-2xl sm:text-3xl mb-6">My List</h1>
-        <p className="text-red-500">{error}</p>
-      </div>
-    );
-  }
+  const handleToggleList = async (movie: Movie) => {
+    const inList = myListIds.includes(movie.id);
 
-  if (loading) {
-    return (
-      <div className="bg-black text-white min-h-screen p-4 sm:p-6 lg:p-10">
-        <h1 className="text-2xl sm:text-3xl mb-6">My List</h1>
+    try {
+      if (inList) {
+        await removeFromMyList(movie.id);
+        setMyListIds((prev) => prev.filter((id) => id !== movie.id));
+        setMovies((prev) => prev.filter((m) => m.id !== movie.id));
+        setToast({ message: "Removed from My List", type: "success" });
+      } else {
+        await addToMyList(movie.id);
+        setMyListIds((prev) =>
+          prev.includes(movie.id) ? prev : [...prev, movie.id],
+        );
+        setToast({ message: "Added to My List", type: "success" });
+      }
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Failed to update My List";
+      setToast({ message, type: "error" });
+    }
+  };
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4">
-          {Array.from({ length: 10 }).map((_, i) => (
-            <div
-              key={i}
-              className="h-[240px] bg-zinc-800 rounded animate-pulse"
-            />
-          ))}
-        </div>
-      </div>
-    );
-  }
   return (
-    <div className="bg-black text-white min-h-screen p-4 sm:p-6 lg:p-10">
-      <h1 className="text-2xl sm:text-3xl mb-6">My List</h1>
+    <main className="bg-black text-white min-h-screen flex flex-col">
+      <Navbar />
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4">
-        {movies.map((movie) => (
-          <div
-            key={movie.id}
-            className="relative group cursor-pointer"
-          >
-            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition duration-300 rounded pointer-events-none" />
-            <Image
-              src={`https://image.tmdb.org/t/p/w500${movie.poster_path}`}
-              alt={movie.title || movie.name || "Movie poster"}
-              width={500}
-              height={750}
-              className="w-full h-auto rounded transition-transform duration-300 group-hover:scale-105"
-            />
+      <div className="flex-1 pt-24 px-4 sm:px-6 lg:px-10 pb-12">
+        <h1 className="text-2xl sm:text-3xl font-bold mb-6">My List</h1>
 
-            {/* remove button */}
-            <button
-              onClick={async () => {
-                try {
-                  await removeFromMyList(movie.id);
-                  setMovies((prev) => prev.filter((m) => m.id !== movie.id));
-                } catch (err) {
-                  console.error(err);
-                }
-              }}
-              className="absolute top-2 right-2 bg-black/70 hover:bg-red-600 text-white text-xs px-2 py-1 rounded-full opacity-0 group-hover:opacity-100 transition-all duration-200"
-            >
-              ✕
-            </button>
-            <p className="mt-2 text-sm">{movie.title}</p>
+        {loading ? (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+            {Array.from({ length: 12 }).map((_, i) => (
+              <div
+                key={i}
+                className="aspect-[2/3] rounded skeleton-shimmer"
+              />
+            ))}
           </div>
-        ))}
+        ) : needsAuth ? (
+          <div className="rounded-lg border border-zinc-800 bg-zinc-900/60 p-8 text-center max-w-md mx-auto my-12 space-y-4">
+            <p className="text-lg font-semibold">Sign in to view your list</p>
+            <p className="text-sm text-zinc-400">
+              Save movies and TV shows to watch anytime.
+            </p>
+            <Link
+              href="/login"
+              className="inline-block bg-red-600 hover:bg-red-700 text-white font-semibold px-6 py-2.5 rounded transition-colors"
+            >
+              Sign In
+            </Link>
+          </div>
+        ) : error ? (
+          <p className="text-red-500">{error}</p>
+        ) : movies.length === 0 ? (
+          <div className="rounded-lg border border-zinc-800 bg-zinc-900/40 p-8 text-center max-w-md mx-auto my-12 space-y-4">
+            <p className="text-lg font-semibold">Your list is empty</p>
+            <p className="text-sm text-zinc-400">
+              Click the + button on any title to add it to your list.
+            </p>
+            <Link
+              href="/"
+              className="inline-block bg-white text-black hover:bg-gray-200 font-semibold px-6 py-2.5 rounded transition-colors"
+            >
+              Browse Titles
+            </Link>
+          </div>
+        ) : (
+          <div className="flex flex-wrap gap-4 sm:gap-5">
+            {movies.map((movie) => (
+              <MovieRowCard
+                key={movie.id}
+                movie={movie}
+                isInList={myListIds.includes(movie.id)}
+                onOpenDetails={setSelectedMovie}
+                onToggleList={handleToggleList}
+              />
+            ))}
+          </div>
+        )}
       </div>
-    </div>
+
+      {selectedMovie && (
+        <MovieDetailModal
+          movie={selectedMovie}
+          isInList={myListIds.includes(selectedMovie.id)}
+          onClose={() => setSelectedMovie(null)}
+          onToggleList={handleToggleList}
+        />
+      )}
+
+      <Footer />
+      <Toast toast={toast} onClose={() => setToast(null)} />
+    </main>
   );
 }

@@ -1,19 +1,25 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
-import Image from "next/image";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
-import { searchMovies, type Movie } from "@/lib/tmdb";
+import Footer from "@/components/Footer";
+import MovieRowCard from "@/components/MovieRowCard";
+import MovieDetailModal from "@/components/MovieDetailModal";
+import Toast from "@/components/Toast";
 import RowSkeleton from "@/components/RowSkeleton";
+import { useMyList } from "@/hooks/useMyList";
+import { addToMyList, removeFromMyList } from "@/lib/api";
+import { searchMovies, type Movie } from "@/lib/tmdb";
 
 function SearchResults() {
   const searchParams = useSearchParams();
-  const router = useRouter();
   const query = searchParams.get("q") ?? "";
   const [results, setResults] = useState<Movie[]>([]);
   const [loading, setLoading] = useState(false);
+  const [selectedMovie, setSelectedMovie] = useState<Movie | null>(null);
+  const { myListIds, setMyListIds, toast, setToast } = useMyList();
 
   useEffect(() => {
     if (!query.trim()) {
@@ -25,7 +31,7 @@ function SearchResults() {
       setLoading(true);
       try {
         const movies = await searchMovies(query);
-        setResults(movies);
+        setResults(movies.filter((m) => Boolean(m.poster_path)));
       } catch {
         setResults([]);
       } finally {
@@ -36,11 +42,36 @@ function SearchResults() {
     return () => clearTimeout(timer);
   }, [query]);
 
+  const handleToggleList = async (movie: Movie) => {
+    const inList = myListIds.includes(movie.id);
+
+    try {
+      if (inList) {
+        await removeFromMyList(movie.id);
+        setMyListIds((prev) => prev.filter((id) => id !== movie.id));
+        setToast({ message: "Removed from My List", type: "success" });
+      } else {
+        await addToMyList(movie.id);
+        setMyListIds((prev) =>
+          prev.includes(movie.id) ? prev : [...prev, movie.id],
+        );
+        setToast({ message: "Added to My List", type: "success" });
+      }
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Failed to update My List";
+      setToast({ message, type: "error" });
+    }
+  };
+
   if (!query.trim()) {
     return (
       <div className="text-zinc-400 text-center py-20">
         <p className="text-lg">Search for movies, TV shows, and more.</p>
-        <Link href="/" className="inline-block mt-4 text-sm text-white hover:underline">
+        <Link
+          href="/"
+          className="inline-block mt-4 text-sm text-white hover:underline"
+        >
           Back to home
         </Link>
       </div>
@@ -68,53 +99,40 @@ function SearchResults() {
   return (
     <div>
       <p className="text-zinc-400 mb-6">
-        {results.length} result{results.length !== 1 ? "s" : ""} for &ldquo;{query}&rdquo;
+        {results.length} result{results.length !== 1 ? "s" : ""} for &ldquo;
+        {query}&rdquo;
       </p>
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-        {results.map((movie) => {
-          const title = movie.title || movie.name || "Untitled";
-
-          return (
-            <button
-              key={movie.id}
-              type="button"
-              onClick={() => router.push(`/watch/${movie.id}`)}
-              className="group text-left"
-            >
-              <div className="relative aspect-[2/3] rounded overflow-hidden bg-zinc-900 mb-2">
-                {movie.poster_path ? (
-                  <Image
-                    src={`https://image.tmdb.org/t/p/w500${movie.poster_path}`}
-                    alt={title}
-                    fill
-                    className="object-cover transition-transform duration-300 group-hover:scale-105"
-                    sizes="(max-width: 640px) 50vw, 200px"
-                  />
-                ) : (
-                  <div className="h-full w-full flex items-center justify-center text-zinc-600 text-sm">
-                    No image
-                  </div>
-                )}
-              </div>
-              <p className="text-sm font-medium text-white truncate group-hover:underline">
-                {title}
-              </p>
-              {movie.release_date && (
-                <p className="text-xs text-zinc-500">{movie.release_date.slice(0, 4)}</p>
-              )}
-            </button>
-          );
-        })}
+      <div className="flex flex-wrap gap-4 sm:gap-5">
+        {results.map((movie) => (
+          <MovieRowCard
+            key={movie.id}
+            movie={movie}
+            isInList={myListIds.includes(movie.id)}
+            onOpenDetails={setSelectedMovie}
+            onToggleList={handleToggleList}
+          />
+        ))}
       </div>
+
+      {selectedMovie && (
+        <MovieDetailModal
+          movie={selectedMovie}
+          isInList={myListIds.includes(selectedMovie.id)}
+          onClose={() => setSelectedMovie(null)}
+          onToggleList={handleToggleList}
+        />
+      )}
+
+      <Toast toast={toast} onClose={() => setToast(null)} />
     </div>
   );
 }
 
 export default function SearchPage() {
   return (
-    <main className="bg-black text-white min-h-screen">
+    <main className="bg-black text-white min-h-screen flex flex-col">
       <Navbar />
-      <div className="pt-24 px-4 sm:px-6 lg:px-10 pb-10">
+      <div className="flex-1 pt-24 px-4 sm:px-6 lg:px-10 pb-10">
         <h1 className="text-2xl sm:text-3xl font-bold mb-8">Search</h1>
         <Suspense
           fallback={
@@ -126,6 +144,7 @@ export default function SearchPage() {
           <SearchResults />
         </Suspense>
       </div>
+      <Footer />
     </main>
   );
 }

@@ -9,8 +9,19 @@ export type Movie = {
   name?: string;
   overview?: string;
   release_date?: string;
+  first_air_date?: string;
+  media_type?: "movie" | "tv";
   runtime?: number;
 };
+
+export function getMediaType(movie: Movie): "movie" | "tv" {
+  if (movie.media_type === "tv") return "tv";
+  if (movie.media_type === "movie") return "movie";
+  if (movie.first_air_date || (!movie.title && Boolean(movie.name))) {
+    return "tv";
+  }
+  return "movie";
+}
 
 export const fetchMovies = async (endpoint: string): Promise<Movie[]> => {
   const url = endpoint.includes("?")
@@ -59,9 +70,10 @@ export type MovieDetails = Movie & {
 
 export const fetchMovieVideos = async (
   movieId: number,
+  mediaType: "movie" | "tv" = "movie",
 ): Promise<TmdbVideo[]> => {
   const res = await fetch(
-    `${BASE_URL}/movie/${movieId}/videos?api_key=${API_KEY}`,
+    `${BASE_URL}/${mediaType}/${movieId}/videos?api_key=${API_KEY}`,
   );
   const data = await res.json();
   return data.results ?? [];
@@ -79,16 +91,18 @@ export const pickPreferredTrailerKey = (videos: TmdbVideo[]): string | null => {
 
 export const fetchMovieTrailerKey = async (
   movieId: number,
+  mediaType: "movie" | "tv" = "movie",
 ): Promise<string | null> => {
-  const videos = await fetchMovieVideos(movieId);
+  const videos = await fetchMovieVideos(movieId, mediaType);
   return pickPreferredTrailerKey(videos);
 };
 
 export const fetchMovieDetails = async (
   movieId: number,
+  mediaType: "movie" | "tv" = "movie",
 ): Promise<MovieDetails> => {
   const res = await fetch(
-    `${BASE_URL}/movie/${movieId}?api_key=${API_KEY}&append_to_response=credits,similar,videos`,
+    `${BASE_URL}/${mediaType}/${movieId}?api_key=${API_KEY}&append_to_response=credits,similar,videos`,
   );
   return res.json();
 };
