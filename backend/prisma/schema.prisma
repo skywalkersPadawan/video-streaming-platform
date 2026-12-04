@@ -39,6 +39,8 @@ model MyList {
   userId    String
   movieId   Int
   createdAt DateTime @default(now())
+
+  @@unique([userId, movieId])
 }
 
 model WatchHistory {

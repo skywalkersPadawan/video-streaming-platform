@@ -1,20 +1,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getMyList } from "@/lib/api";
-import { removeFromMyList } from "@/lib/api";
+import Image from "next/image";
+import { getMyList, removeFromMyList } from "@/lib/api";
+import type { Movie } from "@/lib/tmdb";
 
 export default function MyListPage() {
-  const [movies, setMovies] = useState<any[]>([]);
+  const [movies, setMovies] = useState<Movie[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const load = async () => {
       try {
-        const list = await getMyList();
+        const list = (await getMyList()) as Array<{ movieId: number }>;
 
-        const movieIds = list.map((item: any) => item.movieId);
+        const movieIds = list.map((item) => item.movieId);
 
         // Fetch details for each movie
         const results = await Promise.all(
@@ -73,9 +74,12 @@ export default function MyListPage() {
             className="relative group cursor-pointer"
           >
             <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition duration-300 rounded pointer-events-none" />
-            <img
+            <Image
               src={`https://image.tmdb.org/t/p/w500${movie.poster_path}`}
-              className="rounded transition-transform duration-300 group-hover:scale-105"
+              alt={movie.title || movie.name || "Movie poster"}
+              width={500}
+              height={750}
+              className="w-full h-auto rounded transition-transform duration-300 group-hover:scale-105"
             />
 
             {/* remove button */}

@@ -11,11 +11,8 @@ export class MyListService {
     });
 
     if (existing) {
-      console.log('ALREADY EXISTS');
       return existing;
     }
-
-    console.log('ADDING NEW');
 
     return this.prisma.myList.create({
       data: { userId, movieId },
@@ -23,7 +20,6 @@ export class MyListService {
   }
 
   async remove(userId: string, movieId: number) {
-    console.log('REMOVING', { userId, movieId });
     return this.prisma.myList.deleteMany({
       where: { userId, movieId },
     });

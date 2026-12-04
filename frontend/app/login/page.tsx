@@ -8,7 +8,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const router = useRouter();
 
-  const handleLogin = (e?: any) => {
+  const handleLogin = (e?: React.FormEvent<HTMLFormElement>) => {
     if (e) e.preventDefault();
 
     const storedUser = localStorage.getItem("user");
@@ -96,7 +96,7 @@ export default function LoginPage() {
           <div className="text-sm text-gray-400 mt-4">
             New to Netstream?{" "}
             <span
-              onClick={() => (window.location.href = "/sign-up")}
+              onClick={() => router.push("/sign-up")}
               className="text-white hover:underline cursor-pointer"
             >
               Sign up now
@@ -104,8 +104,8 @@ export default function LoginPage() {
           </div>
 
           <div className="text-xs text-gray-500 mt-2">
-            This page is protected by Google reCAPTCHA to ensure you're not a
-            bot.
+            This page is protected by Google reCAPTCHA to ensure you&apos;re not
+            a bot.
           </div>
         </form>
       </div>

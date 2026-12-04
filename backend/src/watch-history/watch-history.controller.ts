@@ -1,12 +1,20 @@
-import { Controller, Post, Body, Get, Param } from '@nestjs/common';
+import {
+  Controller,
+  Post,
+  Body,
+  Get,
+  Param,
+  ParseIntPipe,
+} from '@nestjs/common';
 import { WatchHistoryService } from './watch-history.service';
+import { SaveWatchHistoryDto } from './dto/save-watch-history.dto';
 
 @Controller('watch-history')
 export class WatchHistoryController {
   constructor(private service: WatchHistoryService) {}
 
   @Post('save')
-  save(@Body() body: any) {
+  save(@Body() body: SaveWatchHistoryDto) {
     return this.service.save(body.userId, body.movieId, body.progress);
   }
 
@@ -16,7 +24,10 @@ export class WatchHistoryController {
   }
 
   @Get(':userId/:movieId')
-  get(@Param('userId') userId: string, @Param('movieId') movieId: string) {
-    return this.service.get(userId, Number(movieId));
+  get(
+    @Param('userId') userId: string,
+    @Param('movieId', ParseIntPipe) movieId: number,
+  ) {
+    return this.service.get(userId, movieId);
   }
 }

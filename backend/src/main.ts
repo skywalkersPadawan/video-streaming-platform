@@ -2,6 +2,7 @@ import { join } from 'path';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { ValidationPipe } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { NestExpressApplication } from '@nestjs/platform-express';
 
@@ -11,12 +12,19 @@ async function bootstrap() {
   // }); this is the main reason for the 500 error the body is not being parsed because manually selected the bodyParser to false above
 
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  const configService = app.get(ConfigService);
 
+  const corsOrigin = configService.get<string>('CORS_ORIGIN');
   app.enableCors({
-    origin: 'http://localhost:3000',
+    origin: corsOrigin ? corsOrigin.split(',') : ['http://localhost:3000'],
   });
 
-  app.useGlobalPipes(new ValidationPipe());
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      transform: true,
+    }),
+  );
 
   app.useStaticAssets(join(process.cwd(), 'streams'), {
     prefix: '/streams',
