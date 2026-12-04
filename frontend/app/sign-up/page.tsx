@@ -51,53 +51,80 @@ export default function SignUpPage() {
   };
 
   return (
-    <div className="min-h-dvh flex items-center justify-center bg-black text-white px-4 py-8">
-      <form
-        onSubmit={handleSignup}
-        className="bg-zinc-900/80 p-6 sm:p-8 rounded-lg space-y-4 w-full max-w-md border border-zinc-800"
+    <div
+      className="relative min-h-screen w-full flex items-center justify-center text-white"
+      style={{
+        backgroundImage: "url(/hero-background.jpg)",
+        backgroundSize: "cover",
+        backgroundPosition: "center",
+      }}
+    >
+      <Link
+        href="/"
+        className="absolute top-4 left-4 sm:top-6 sm:left-10 z-20 text-red-600 text-2xl sm:text-3xl font-bold"
       >
-        <h2 className="text-2xl font-bold">Sign Up</h2>
+        NETSTREAM
+      </Link>
 
-        {error && (
-          <div className="rounded bg-red-950/70 border border-red-700 px-3 py-2 text-sm text-red-200">
-            {error}
-          </div>
-        )}
+      <div className="absolute inset-0 bg-black/70" />
 
-        <input
-          type="email"
-          placeholder="Email"
-          value={email}
-          required
-          className="p-3 bg-gray-700/80 rounded w-full text-white outline-none focus:ring-2 focus:ring-red-600"
-          onChange={(e) => setEmail(e.target.value)}
-        />
+      <div className="relative z-10 w-full max-w-6xl mx-auto flex flex-col items-center justify-center px-4 sm:px-6 text-center py-20">
+        <div className="max-w-2xl mb-6 sm:mb-8 mx-auto">
+          <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold leading-tight">
+            Create your NetStream account
+          </h1>
+          <p className="text-base sm:text-lg text-gray-300 mt-3">
+            Watch anywhere. Save your favorites to My List.
+          </p>
+        </div>
 
-        <input
-          type="password"
-          placeholder="Password (min 6 characters)"
-          value={password}
-          required
-          minLength={6}
-          className="p-3 bg-gray-700/80 rounded w-full text-white outline-none focus:ring-2 focus:ring-red-600"
-          onChange={(e) => setPassword(e.target.value)}
-        />
-
-        <button
-          type="submit"
-          disabled={submitting}
-          className="bg-red-600 hover:bg-red-700 disabled:opacity-60 px-4 py-3 rounded font-semibold w-full transition-colors"
+        <form
+          onSubmit={handleSignup}
+          className="bg-black/80 p-6 sm:p-8 rounded-md w-full max-w-[360px] space-y-4 shadow-lg mx-auto text-left border border-zinc-800/80"
         >
-          {submitting ? "Creating account..." : "Sign Up"}
-        </button>
+          <h2 className="text-2xl font-bold text-center">Sign Up</h2>
 
-        <p className="text-sm text-gray-400">
-          Already have an account?{" "}
-          <Link href="/login" className="text-white hover:underline">
-            Sign in
-          </Link>
-        </p>
-      </form>
+          {error && (
+            <div className="rounded bg-red-950/70 border border-red-700 px-3 py-2 text-sm text-red-200">
+              {error}
+            </div>
+          )}
+
+          <input
+            type="email"
+            placeholder="Email"
+            value={email}
+            required
+            className="w-full p-3 bg-gray-700/80 rounded text-white outline-none focus:ring-2 focus:ring-red-600"
+            onChange={(e) => setEmail(e.target.value)}
+          />
+
+          <input
+            type="password"
+            placeholder="Password (min 6 characters)"
+            value={password}
+            required
+            minLength={6}
+            className="w-full p-3 bg-gray-700/80 rounded text-white outline-none focus:ring-2 focus:ring-red-600"
+            onChange={(e) => setPassword(e.target.value)}
+          />
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="w-full bg-red-600 py-3 rounded-md font-semibold hover:bg-red-700 disabled:opacity-60 transition-colors"
+          >
+            {submitting ? "Creating account..." : "Sign Up"}
+          </button>
+
+          <div className="text-sm text-gray-400 text-center pt-1">
+            Already have an account?{" "}
+            <Link href="/login" className="text-white hover:underline">
+              Sign in
+            </Link>
+          </div>
+        </form>
+      </div>
     </div>
   );
 }

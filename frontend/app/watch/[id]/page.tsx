@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Hls from "hls.js";
 import { saveProgress, getProgress } from "@/lib/api";
 import { fetchMovieTrailerKey } from "@/lib/tmdb";
@@ -10,13 +10,15 @@ const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
 
 type PlayerStatus = "loading" | "hls" | "youtube" | "unavailable";
 
-export default function PlayerPage() {
+function PlayerContent() {
   const { id } = useParams();
+  const searchParams = useSearchParams();
   const router = useRouter();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [trailerKey, setTrailerKey] = useState<string | null>(null);
   const [status, setStatus] = useState<PlayerStatus>("loading");
   const movieId = Number(id);
+  const mediaType = searchParams.get("type") === "tv" ? "tv" : "movie";
 
   useEffect(() => {
     const video = videoRef.current;
@@ -40,7 +42,7 @@ export default function PlayerPage() {
 
     const loadTrailerFallback = async () => {
       try {
-        const key = await fetchMovieTrailerKey(movieId);
+        const key = await fetchMovieTrailerKey(movieId, mediaType);
         if (isCancelled) return;
 
         if (key) {
@@ -109,7 +111,7 @@ export default function PlayerPage() {
         hls.destroy();
       }
     };
-  }, [movieId]);
+  }, [movieId, mediaType]);
 
   return (
     <div className="relative bg-black min-h-dvh flex items-center justify-center px-3 sm:px-4 py-4 text-white">
@@ -165,5 +167,19 @@ export default function PlayerPage() {
         }
       />
     </div>
+  );
+}
+
+export default function PlayerPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="bg-black min-h-dvh flex items-center justify-center text-zinc-400">
+          Loading video...
+        </div>
+      }
+    >
+      <PlayerContent />
+    </Suspense>
   );
 }

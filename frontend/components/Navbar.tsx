@@ -7,8 +7,12 @@ import Image from "next/image";
 import { searchMovies, type Movie } from "@/lib/tmdb";
 import {
   AVATAR_COLORS,
-  type AvatarColor,
+  clearActiveProfile,
+  getActiveProfile,
   getAvatar,
+  getMaturityRating,
+  type ActiveProfile,
+  type AvatarColor,
 } from "@/lib/profile";
 
 function SearchIcon() {
@@ -56,6 +60,9 @@ export default function Navbar({ variant = "default" }: { variant?: "default" | 
   const [searchResults, setSearchResults] = useState<Movie[]>([]);
   const [profileOpen, setProfileOpen] = useState(false);
   const [avatarColor, setAvatarColor] = useState<AvatarColor>("red");
+  const [activeProfile, setActiveProfileState] = useState<ActiveProfile | null>(
+    null,
+  );
   const router = useRouter();
   const searchRef = useRef<HTMLDivElement>(null);
   const profileRef = useRef<HTMLDivElement>(null);
@@ -66,9 +73,13 @@ export default function Navbar({ variant = "default" }: { variant?: "default" | 
       setMounted(true);
       setIsLoggedIn(!!session);
       setAvatarColor(getAvatar());
+      setActiveProfileState(getActiveProfile());
     });
 
-    const onProfileUpdate = () => setAvatarColor(getAvatar());
+    const onProfileUpdate = () => {
+      setAvatarColor(getAvatar());
+      setActiveProfileState(getActiveProfile());
+    };
     window.addEventListener("profile-updated", onProfileUpdate);
     return () => window.removeEventListener("profile-updated", onProfileUpdate);
   }, []);
@@ -101,7 +112,7 @@ export default function Navbar({ variant = "default" }: { variant?: "default" | 
 
     const timer = setTimeout(async () => {
       try {
-        const results = await searchMovies(searchQuery);
+        const results = await searchMovies(searchQuery, getMaturityRating());
         setSearchResults(results.slice(0, 6));
       } catch {
         setSearchResults([]);
@@ -139,7 +150,9 @@ export default function Navbar({ variant = "default" }: { variant?: "default" | 
     localStorage.removeItem("access_token");
     localStorage.removeItem("session");
     localStorage.removeItem("user");
+    clearActiveProfile();
     setIsLoggedIn(false);
+    setActiveProfileState(null);
     setProfileOpen(false);
     closeMobile();
     router.push("/login");
@@ -165,6 +178,8 @@ export default function Navbar({ variant = "default" }: { variant?: "default" | 
   const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter") {
       handleSearchSubmit();
+    } else if (e.key === "Escape") {
+      setSearchOpen(false);
     }
   };
 
@@ -211,73 +226,104 @@ export default function Navbar({ variant = "default" }: { variant?: "default" | 
   const searchBlock = (
     <div ref={searchRef} className="relative">
       {searchOpen ? (
-        <div className="flex items-center bg-black/80 border border-white/20 rounded-sm px-3 py-2 w-full sm:w-64 backdrop-blur-sm">
+        <div className="flex items-center bg-zinc-900/95 border border-white/25 focus-within:border-white/60 rounded-full px-3.5 py-2 w-full sm:w-80 md:w-96 backdrop-blur-md transition-all">
           <SearchIcon />
           <input
-            className="bg-transparent text-white placeholder:text-white/60 text-sm focus:outline-none flex-1 ml-2"
+            className="bg-transparent text-white placeholder:text-zinc-400 text-sm focus:outline-none flex-1 ml-2.5 min-w-0"
             type="text"
-            placeholder="Titles, people, genres"
+            placeholder="Search movies & TV shows..."
             aria-label="Search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             onKeyDown={handleSearchKeyDown}
             autoFocus
           />
+          {searchQuery ? (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery("");
+                setSearchResults([]);
+              }}
+              className="text-zinc-400 hover:text-white text-xs px-1.5"
+              aria-label="Clear search"
+            >
+              ✕
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setSearchOpen(false)}
+              className="text-zinc-400 hover:text-white text-xs px-1.5"
+              aria-label="Close search"
+            >
+              ✕
+            </button>
+          )}
         </div>
       ) : (
         <button
           type="button"
           onClick={() => setSearchOpen(true)}
-          className="p-2 hover:bg-white/10 rounded-sm transition-colors text-gray-300 hover:text-white"
+          className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 transition-colors text-gray-200 hover:text-white text-sm"
           aria-label="Search"
         >
           <SearchIcon />
+          <span className="hidden sm:inline text-xs text-zinc-300">Search</span>
         </button>
       )}
 
-      {searchOpen && searchResults.length > 0 && (
-        <div className="absolute top-full right-0 mt-2 w-full sm:w-72 bg-zinc-900 border border-zinc-700 rounded-md shadow-2xl overflow-hidden z-50">
-          {searchResults.map((movie) => (
-            <button
-              key={movie.id}
-              type="button"
-              onClick={() => handleSearchSelect(movie.id)}
-              className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-zinc-800 transition-colors"
-            >
-              <div className="relative h-12 w-8 shrink-0 bg-zinc-800 rounded overflow-hidden">
-                {movie.poster_path ? (
-                  <Image
-                    src={`https://image.tmdb.org/t/p/w92${movie.poster_path}`}
-                    alt={movie.title || movie.name || "Movie"}
-                    fill
-                    className="object-cover"
-                    sizes="32px"
-                  />
-                ) : (
-                  <div className="h-full w-full flex items-center justify-center text-[10px] text-zinc-500">
-                    N/A
+      {searchOpen && searchQuery.trim().length > 0 && (
+        <div className="absolute top-full right-0 mt-2 w-full sm:w-80 md:w-96 bg-zinc-900 border border-zinc-700 rounded-lg shadow-2xl overflow-hidden z-50">
+          {searchResults.length > 0 ? (
+            <>
+              {searchResults.map((movie) => (
+                <button
+                  key={movie.id}
+                  type="button"
+                  onClick={() => handleSearchSelect(movie.id)}
+                  className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-zinc-800 transition-colors"
+                >
+                  <div className="relative h-12 w-8 shrink-0 bg-zinc-800 rounded overflow-hidden">
+                    {movie.poster_path ? (
+                      <Image
+                        src={`https://image.tmdb.org/t/p/w92${movie.poster_path}`}
+                        alt={movie.title || movie.name || "Movie"}
+                        fill
+                        className="object-cover"
+                        sizes="32px"
+                      />
+                    ) : (
+                      <div className="h-full w-full flex items-center justify-center text-[10px] text-zinc-500">
+                        N/A
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
-              <div className="min-w-0">
-                <p className="text-sm text-white truncate">
-                  {movie.title || movie.name}
-                </p>
-                {movie.release_date && (
-                  <p className="text-xs text-zinc-400">
-                    {movie.release_date.slice(0, 4)}
-                  </p>
-                )}
-              </div>
-            </button>
-          ))}
-          <button
-            type="button"
-            onClick={handleSearchSubmit}
-            className="w-full px-3 py-2.5 text-sm text-center text-zinc-300 hover:bg-zinc-800 border-t border-zinc-700 transition-colors"
-          >
-            View all results
-          </button>
+                  <div className="min-w-0">
+                    <p className="text-sm text-white truncate">
+                      {movie.title || movie.name}
+                    </p>
+                    {movie.release_date && (
+                      <p className="text-xs text-zinc-400">
+                        {movie.release_date.slice(0, 4)}
+                      </p>
+                    )}
+                  </div>
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={handleSearchSubmit}
+                className="w-full px-3 py-2.5 text-sm text-center text-zinc-300 hover:bg-zinc-800 border-t border-zinc-700 transition-colors"
+              >
+                View all results for &ldquo;{searchQuery.trim()}&rdquo;
+              </button>
+            </>
+          ) : (
+            <div className="px-4 py-3 text-sm text-zinc-400">
+              Press Enter to search &ldquo;{searchQuery.trim()}&rdquo;
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -300,13 +346,32 @@ export default function Navbar({ variant = "default" }: { variant?: "default" | 
       </button>
 
       {profileOpen && (
-        <div className="absolute top-full right-0 mt-2 w-48 bg-zinc-900/95 border border-zinc-700 rounded-md shadow-2xl overflow-hidden z-50">
+        <div className="absolute top-full right-0 mt-2 w-52 bg-zinc-900/95 border border-zinc-700 rounded-md shadow-2xl overflow-hidden z-50">
+          {activeProfile && (
+            <div className="px-4 py-2.5 border-b border-zinc-800 flex items-center justify-between">
+              <span className="text-xs font-semibold text-white truncate">
+                {activeProfile.name}
+              </span>
+              {activeProfile.isKids && (
+                <span className="rounded bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-bold text-sky-300">
+                  KIDS
+                </span>
+              )}
+            </div>
+          )}
+          <Link
+            href="/profiles"
+            className="block px-4 py-2.5 text-sm text-gray-200 hover:bg-zinc-800 transition-colors"
+            onClick={() => setProfileOpen(false)}
+          >
+            {activeProfile?.isKids ? "Exit Kids Mode" : "Switch Profiles"}
+          </Link>
           <Link
             href="/profile"
             className="block px-4 py-2.5 text-sm text-gray-200 hover:bg-zinc-800 transition-colors"
             onClick={() => setProfileOpen(false)}
           >
-            Account
+            Account &amp; Parental
           </Link>
           <Link
             href="/my-list"

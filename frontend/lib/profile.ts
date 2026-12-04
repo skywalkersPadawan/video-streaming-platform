@@ -2,9 +2,18 @@ export type AvatarColor = "red" | "blue" | "green" | "yellow" | "kids";
 
 export type MaturityRating = "all" | "teen" | "kids";
 
+export type ActiveProfile = {
+  id: string;
+  name: string;
+  avatarColor: AvatarColor;
+  isKids: boolean;
+  maturityRating: MaturityRating;
+};
+
 const AVATAR_KEY = "netstream_avatar";
 const AUTOPLAY_KEY = "netstream_autoplay_trailers";
 const MATURITY_KEY = "netstream_maturity";
+const ACTIVE_PROFILE_KEY = "netstream_active_profile";
 
 export const AVATAR_COLORS: Record<
   AvatarColor,
@@ -16,6 +25,27 @@ export const AVATAR_COLORS: Record<
   yellow: { bg: "bg-amber-500", label: "Yellow" },
   kids: { bg: "bg-sky-500", label: "Kids" },
 };
+
+export function getActiveProfile(): ActiveProfile | null {
+  if (typeof window === "undefined") return null;
+  const raw = localStorage.getItem(ACTIVE_PROFILE_KEY);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as ActiveProfile;
+  } catch {
+    return null;
+  }
+}
+
+export function setActiveProfile(profile: ActiveProfile) {
+  localStorage.setItem(ACTIVE_PROFILE_KEY, JSON.stringify(profile));
+  setAvatar(profile.avatarColor);
+  setMaturityRating(profile.isKids ? "kids" : profile.maturityRating);
+}
+
+export function clearActiveProfile() {
+  localStorage.removeItem(ACTIVE_PROFILE_KEY);
+}
 
 export function getAvatar(): AvatarColor {
   if (typeof window === "undefined") return "red";

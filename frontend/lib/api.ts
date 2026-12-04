@@ -1,3 +1,5 @@
+import type { AvatarColor, MaturityRating } from "./profile";
+
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
 
 function getAuthToken(): string | null {
@@ -140,4 +142,147 @@ export const getWatchHistory = async (): Promise<WatchHistoryItem[]> => {
   } catch {
     return [];
   }
+};
+
+export type ProfileItem = {
+  id: string;
+  name: string;
+  userId: string;
+  avatarColor: AvatarColor;
+  isKids: boolean;
+  maturityRating: MaturityRating;
+  createdAt: string;
+};
+
+export type ProfilesResponse = {
+  profiles: ProfileItem[];
+  hasParentalPin: boolean;
+};
+
+async function parseErrorMessage(res: Response, fallback: string) {
+  const data = (await res.json().catch(() => null)) as {
+    message?: string | string[];
+  } | null;
+  const msg = Array.isArray(data?.message) ? data.message[0] : data?.message;
+  return msg || fallback;
+}
+
+export const getProfiles = async (): Promise<ProfilesResponse> => {
+  const token = getAuthToken();
+  if (!token) throw new Error("User not logged in");
+
+  const res = await fetch(`${BASE_URL}/profiles`, {
+    headers: getAuthHeaders(token),
+  });
+  if (!res.ok) {
+    throw new Error(await parseErrorMessage(res, "Failed to fetch profiles"));
+  }
+  return res.json();
+};
+
+export const createProfile = async (data: {
+  name: string;
+  avatarColor: AvatarColor;
+  isKids: boolean;
+  maturityRating: MaturityRating;
+}): Promise<ProfileItem> => {
+  const token = getAuthToken();
+  if (!token) throw new Error("User not logged in");
+
+  const res = await fetch(`${BASE_URL}/profiles`, {
+    method: "POST",
+    headers: getAuthHeaders(token, true),
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) {
+    throw new Error(await parseErrorMessage(res, "Failed to create profile"));
+  }
+  return res.json();
+};
+
+export const updateProfile = async (
+  id: string,
+  data: Partial<{
+    name: string;
+    avatarColor: AvatarColor;
+    isKids: boolean;
+    maturityRating: MaturityRating;
+  }>,
+): Promise<ProfileItem> => {
+  const token = getAuthToken();
+  if (!token) throw new Error("User not logged in");
+
+  const res = await fetch(`${BASE_URL}/profiles/${id}`, {
+    method: "PATCH",
+    headers: getAuthHeaders(token, true),
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) {
+    throw new Error(await parseErrorMessage(res, "Failed to update profile"));
+  }
+  return res.json();
+};
+
+export const deleteProfile = async (id: string): Promise<void> => {
+  const token = getAuthToken();
+  if (!token) throw new Error("User not logged in");
+
+  const res = await fetch(`${BASE_URL}/profiles/${id}`, {
+    method: "DELETE",
+    headers: getAuthHeaders(token),
+  });
+  if (!res.ok) {
+    throw new Error(await parseErrorMessage(res, "Failed to delete profile"));
+  }
+};
+
+export const setParentalPin = async (
+  pin: string,
+): Promise<{ hasParentalPin: boolean }> => {
+  const token = getAuthToken();
+  if (!token) throw new Error("User not logged in");
+
+  const res = await fetch(`${BASE_URL}/profiles/pin`, {
+    method: "POST",
+    headers: getAuthHeaders(token, true),
+    body: JSON.stringify({ pin }),
+  });
+  if (!res.ok) {
+    throw new Error(await parseErrorMessage(res, "Failed to set PIN"));
+  }
+  return res.json();
+};
+
+export const verifyParentalPin = async (
+  pin: string,
+): Promise<{ valid: boolean }> => {
+  const token = getAuthToken();
+  if (!token) throw new Error("User not logged in");
+
+  const res = await fetch(`${BASE_URL}/profiles/verify-pin`, {
+    method: "POST",
+    headers: getAuthHeaders(token, true),
+    body: JSON.stringify({ pin }),
+  });
+  if (!res.ok) {
+    throw new Error(await parseErrorMessage(res, "Incorrect PIN"));
+  }
+  return res.json();
+};
+
+export const clearParentalPin = async (
+  pin: string,
+): Promise<{ hasParentalPin: boolean }> => {
+  const token = getAuthToken();
+  if (!token) throw new Error("User not logged in");
+
+  const res = await fetch(`${BASE_URL}/profiles/pin`, {
+    method: "DELETE",
+    headers: getAuthHeaders(token, true),
+    body: JSON.stringify({ pin }),
+  });
+  if (!res.ok) {
+    throw new Error(await parseErrorMessage(res, "Failed to remove PIN"));
+  }
+  return res.json();
 };

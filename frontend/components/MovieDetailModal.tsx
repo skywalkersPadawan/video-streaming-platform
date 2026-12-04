@@ -5,11 +5,13 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
   fetchMovieDetails,
+  getMediaType,
   pickPreferredTrailerKey,
   type Movie,
   type MovieDetails,
 } from "@/lib/tmdb";
 import { getAutoplayTrailers } from "@/lib/profile";
+import VolumeIcon from "./VolumeIcon";
 
 type Props = {
   movie: Movie;
@@ -58,7 +60,7 @@ export default function MovieDetailModal({
   useEffect(() => {
     let cancelled = false;
 
-    fetchMovieDetails(activeMovie.id)
+    fetchMovieDetails(activeMovie.id, getMediaType(activeMovie))
       .then((data) => {
         if (cancelled) return;
         setDetails(data);
@@ -71,7 +73,7 @@ export default function MovieDetailModal({
     return () => {
       cancelled = true;
     };
-  }, [activeMovie.id]);
+  }, [activeMovie]);
 
   const handleSelectMovie = (nextMovie: Movie) => {
     setActiveMovie(nextMovie);
@@ -119,7 +121,17 @@ export default function MovieDetailModal({
     activeMovie.title ||
     activeMovie.name ||
     "Untitled";
-  const year = (details?.release_date || activeMovie.release_date)?.slice(0, 4);
+  const year = (
+    details?.release_date ||
+    details?.first_air_date ||
+    activeMovie.release_date ||
+    activeMovie.first_air_date
+  )?.slice(0, 4);
+  const mediaType = getMediaType(activeMovie);
+  const watchPath =
+    mediaType === "tv"
+      ? `/watch/${activeMovie.id}?type=tv`
+      : `/watch/${activeMovie.id}`;
   const runtime = formatRuntime(details?.runtime ?? activeMovie.runtime);
   const rating = details?.vote_average
     ? `★ ${details.vote_average.toFixed(1)}`
@@ -196,7 +208,7 @@ export default function MovieDetailModal({
               className="absolute bottom-4 right-4 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-white/40 bg-black/60 text-white hover:bg-black/80 transition-colors"
               aria-label={muted ? "Unmute trailer" : "Mute trailer"}
             >
-              {muted ? "🔇" : "🔊"}
+              <VolumeIcon muted={muted} />
             </button>
           )}
 
@@ -208,7 +220,7 @@ export default function MovieDetailModal({
             <div className="flex flex-wrap gap-2.5 mt-3">
               <button
                 type="button"
-                onClick={() => router.push(`/watch/${activeMovie.id}`)}
+                onClick={() => router.push(watchPath)}
                 className="bg-white text-black font-semibold px-4 py-1.5 rounded hover:bg-gray-200 text-sm transition-colors"
               >
                 ▶ Play

@@ -4,8 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { fetchMovieTrailerKey, type Movie } from "@/lib/tmdb";
+import { fetchMovieTrailerKey, getMediaType, type Movie } from "@/lib/tmdb";
 import { getAutoplayTrailers } from "@/lib/profile";
+import VolumeIcon from "./VolumeIcon";
 
 type Props = {
   movie: Movie;
@@ -41,7 +42,7 @@ export default function HoverPreviewCard({
 
   useEffect(() => {
     let cancelled = false;
-    fetchMovieTrailerKey(movie.id)
+    fetchMovieTrailerKey(movie.id, getMediaType(movie))
       .then((key) => {
         if (!cancelled) setTrailerKey(key);
       })
@@ -52,7 +53,7 @@ export default function HoverPreviewCard({
     return () => {
       cancelled = true;
     };
-  }, [movie.id]);
+  }, [movie]);
 
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
@@ -106,7 +107,10 @@ export default function HoverPreviewCard({
   if (typeof document === "undefined") return null;
 
   const title = movie.title || movie.name || "Untitled";
-  const year = movie.release_date?.slice(0, 4);
+  const year = (movie.release_date || movie.first_air_date)?.slice(0, 4);
+  const mediaType = getMediaType(movie);
+  const watchPath =
+    mediaType === "tv" ? `/watch/${movie.id}?type=tv` : `/watch/${movie.id}`;
   const showTrailer = autoplayEnabled && Boolean(trailerKey) && !trailerEnded;
   const imagePath = movie.backdrop_path || movie.poster_path;
 
@@ -152,7 +156,7 @@ export default function HoverPreviewCard({
           <iframe
             ref={iframeRef}
             title={`${title} preview`}
-            className="absolute inset-0 w-full h-full pointer-events-none scale-[1.25] origin-center"
+            className="absolute -top-[65px] left-0 w-full h-[calc(100%+130px)] pointer-events-none"
             src={`https://www.youtube.com/embed/${trailerKey}?autoplay=1&mute=1&controls=0&rel=0&modestbranding=1&playsinline=1&enablejsapi=1`}
             allow="autoplay; encrypted-media"
             onLoad={() => {
@@ -180,15 +184,15 @@ export default function HoverPreviewCard({
           <button
             type="button"
             onClick={handleToggleMute}
-            className="absolute top-2.5 right-2.5 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-white/40 bg-black/60 text-white text-xs hover:bg-black/80 transition-colors"
+            className="absolute top-2.5 right-2.5 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-white/40 bg-black/60 text-white hover:bg-black/80 transition-colors"
             aria-label={muted ? "Unmute preview" : "Mute preview"}
           >
-            {muted ? "🔇" : "🔊"}
+            <VolumeIcon muted={muted} />
           </button>
         )}
       </div>
 
-      <div className="p-3.5 space-y-2.5">
+      <div className="p-4 pb-5 space-y-2.5">
         <h3 className="text-base font-bold text-white truncate">{title}</h3>
 
         <div className="flex items-center gap-2">
@@ -196,7 +200,7 @@ export default function HoverPreviewCard({
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              router.push(`/watch/${movie.id}`);
+              router.push(watchPath);
             }}
             className="flex-1 bg-white text-black font-semibold py-2 px-3 rounded-md text-xs hover:bg-gray-200 transition-colors flex items-center justify-center gap-1.5"
           >
@@ -230,7 +234,7 @@ export default function HoverPreviewCard({
         {year && <p className="text-xs font-medium text-zinc-400">{year}</p>}
 
         {movie.overview && (
-          <p className="text-xs text-zinc-300 line-clamp-3 leading-relaxed">
+          <p className="text-xs text-zinc-300 line-clamp-2 leading-relaxed overflow-hidden">
             {movie.overview}
           </p>
         )}

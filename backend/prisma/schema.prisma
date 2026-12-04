@@ -5,10 +5,12 @@ datasource db {
 }
 
 model User {
-  id        String   @id @default(uuid())
-  email     String   @unique
-  password  String
-  createdAt DateTime @default(now())
+  id              String    @id @default(uuid())
+  email           String    @unique
+  password        String
+  parentalPinHash String?
+  createdAt       DateTime  @default(now())
+  profiles        Profile[]
 }
 
 model Video {
@@ -21,9 +23,15 @@ model Video {
 }
 
 model Profile {
-  id     String @id @default(uuid())
-  name   String
-  userId String
+  id             String   @id @default(uuid())
+  name           String
+  userId         String
+  avatarColor    String   @default("red")
+  isKids         Boolean  @default(false)
+  maturityRating String   @default("all")
+  createdAt      DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model Movie {
