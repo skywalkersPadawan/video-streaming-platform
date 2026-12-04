@@ -1,8 +1,24 @@
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
 
+function getAuthToken(): string | null {
+  if (typeof window === "undefined") return null;
+  return localStorage.getItem("access_token");
+}
+
+function getAuthHeaders(token: string, includeJson = false): HeadersInit {
+  return includeJson
+    ? {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      }
+    : {
+        Authorization: `Bearer ${token}`,
+      };
+}
+
 export const addToMyList = async (movieId: number) => {
-  const userId = localStorage.getItem("session");
-  if (!userId) {
+  const token = getAuthToken();
+  if (!token) {
     throw new Error("Please sign in to save to My List");
   }
 
@@ -10,16 +26,15 @@ export const addToMyList = async (movieId: number) => {
   try {
     res = await fetch(`${BASE_URL}/my-list/add`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        userId,
-        movieId,
-      }),
+      headers: getAuthHeaders(token, true),
+      body: JSON.stringify({ movieId }),
     });
   } catch {
     throw new Error("Unable to reach server. Make sure the backend is running.");
+  }
+
+  if (res.status === 401) {
+    throw new Error("Session expired. Please sign in again.");
   }
 
   if (!res.ok) {
@@ -30,8 +45,8 @@ export const addToMyList = async (movieId: number) => {
 };
 
 export const removeFromMyList = async (movieId: number) => {
-  const userId = localStorage.getItem("session");
-  if (!userId) {
+  const token = getAuthToken();
+  if (!token) {
     throw new Error("Please sign in to update My List");
   }
 
@@ -39,16 +54,15 @@ export const removeFromMyList = async (movieId: number) => {
   try {
     res = await fetch(`${BASE_URL}/my-list/remove`, {
       method: "DELETE",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        userId,
-        movieId,
-      }),
+      headers: getAuthHeaders(token, true),
+      body: JSON.stringify({ movieId }),
     });
   } catch {
     throw new Error("Unable to reach server. Make sure the backend is running.");
+  }
+
+  if (res.status === 401) {
+    throw new Error("Session expired. Please sign in again.");
   }
 
   if (!res.ok) {
@@ -59,13 +73,14 @@ export const removeFromMyList = async (movieId: number) => {
 };
 
 export const getMyList = async () => {
-  const userId = localStorage.getItem("session");
-
-  if (!userId) {
+  const token = getAuthToken();
+  if (!token) {
     throw new Error("User not logged in");
   }
 
-  const res = await fetch(`${BASE_URL}/my-list/${userId}`);
+  const res = await fetch(`${BASE_URL}/my-list`, {
+    headers: getAuthHeaders(token),
+  });
 
   if (!res.ok) {
     throw new Error("Failed to fetch list");
@@ -75,24 +90,28 @@ export const getMyList = async () => {
 };
 
 export const saveProgress = async (movieId: number, progress: number) => {
-  const userId = localStorage.getItem("session");
-  if (!userId) return;
+  const token = getAuthToken();
+  if (!token) return;
 
-  await fetch(`${BASE_URL}/watch-history/save`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ userId, movieId, progress }),
-  });
+  try {
+    await fetch(`${BASE_URL}/watch-history/save`, {
+      method: "POST",
+      headers: getAuthHeaders(token, true),
+      body: JSON.stringify({ movieId, progress }),
+    });
+  } catch {
+    // Ignore background progress save network errors
+  }
 };
 
 export const getProgress = async (movieId: number) => {
-  const userId = localStorage.getItem("session");
-  if (!userId) return null;
+  const token = getAuthToken();
+  if (!token) return null;
 
   try {
-    const res = await fetch(`${BASE_URL}/watch-history/${userId}/${movieId}`);
+    const res = await fetch(`${BASE_URL}/watch-history/${movieId}`, {
+      headers: getAuthHeaders(token),
+    });
     if (!res.ok) return null;
 
     const text = await res.text();
@@ -109,12 +128,13 @@ export type WatchHistoryItem = {
 };
 
 export const getWatchHistory = async (): Promise<WatchHistoryItem[]> => {
-  const userId = localStorage.getItem("session");
-
-  if (!userId) return [];
+  const token = getAuthToken();
+  if (!token) return [];
 
   try {
-    const res = await fetch(`${BASE_URL}/watch-history/list/${userId}`);
+    const res = await fetch(`${BASE_URL}/watch-history/list`, {
+      headers: getAuthHeaders(token),
+    });
     if (!res.ok) return [];
     return await res.json();
   } catch {

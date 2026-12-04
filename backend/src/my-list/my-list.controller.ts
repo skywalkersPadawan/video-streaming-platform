@@ -1,23 +1,41 @@
-import { Controller, Post, Delete, Get, Body, Param } from '@nestjs/common';
+import {
+  Controller,
+  Post,
+  Delete,
+  Get,
+  Body,
+  UseGuards,
+  Request,
+} from '@nestjs/common';
+import { Request as ExpressRequest } from 'express';
 import { MyListService } from './my-list.service';
 import { MyListItemDto } from './dto/my-list-item.dto';
+import { JwtAuthGuard } from '../auth/jwt.guard';
 
+interface AuthenticatedRequest extends ExpressRequest {
+  user: {
+    userId: string;
+    email: string;
+  };
+}
+
+@UseGuards(JwtAuthGuard)
 @Controller('my-list')
 export class MyListController {
   constructor(private service: MyListService) {}
 
   @Post('add')
-  add(@Body() body: MyListItemDto) {
-    return this.service.add(body.userId, body.movieId);
+  add(@Request() req: AuthenticatedRequest, @Body() body: MyListItemDto) {
+    return this.service.add(req.user.userId, body.movieId);
   }
 
   @Delete('remove')
-  remove(@Body() body: MyListItemDto) {
-    return this.service.remove(body.userId, body.movieId);
+  remove(@Request() req: AuthenticatedRequest, @Body() body: MyListItemDto) {
+    return this.service.remove(req.user.userId, body.movieId);
   }
 
-  @Get(':userId')
-  get(@Param('userId') userId: string) {
-    return this.service.get(userId);
+  @Get()
+  get(@Request() req: AuthenticatedRequest) {
+    return this.service.get(req.user.userId);
   }
 }

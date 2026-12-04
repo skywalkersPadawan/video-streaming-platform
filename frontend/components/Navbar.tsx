@@ -136,7 +136,9 @@ export default function Navbar({ variant = "default" }: { variant?: "default" | 
   const closeMobile = () => setMobileOpen(false);
 
   const handleLogout = () => {
+    localStorage.removeItem("access_token");
     localStorage.removeItem("session");
+    localStorage.removeItem("user");
     setIsLoggedIn(false);
     setProfileOpen(false);
     closeMobile();

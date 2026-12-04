@@ -77,7 +77,9 @@ export default function ProfilePage() {
   };
 
   const handleSignOut = () => {
+    localStorage.removeItem("access_token");
     localStorage.removeItem("session");
+    localStorage.removeItem("user");
     router.push("/login");
   };
 

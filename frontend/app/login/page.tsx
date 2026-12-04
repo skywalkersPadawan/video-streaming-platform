@@ -3,28 +3,70 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
+const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
+
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const router = useRouter();
 
-  const handleLogin = (e?: React.FormEvent<HTMLFormElement>) => {
+  const handleLogin = async (e?: React.FormEvent<HTMLFormElement>) => {
     if (e) e.preventDefault();
+    setError(null);
 
-    const storedUser = localStorage.getItem("user");
-
-    if (!storedUser) {
-      alert("User does not exist. Please sign up.");
+    if (!email.trim() || !password) {
+      setError("Please enter your email and password.");
       return;
     }
 
-    const parsedUser = JSON.parse(storedUser);
+    setSubmitting(true);
+    try {
+      const loginRes = await fetch(`${BASE_URL}/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim(), password }),
+      });
 
-    if (parsedUser.email === email && parsedUser.password === password) {
-      localStorage.setItem("session", "true");
+      if (!loginRes.ok) {
+        const data = (await loginRes.json().catch(() => null)) as {
+          message?: string;
+        } | null;
+        setError(data?.message || "Invalid email or password.");
+        return;
+      }
+
+      const { access_token } = (await loginRes.json()) as {
+        access_token: string;
+      };
+
+      const meRes = await fetch(`${BASE_URL}/auth/me`, {
+        headers: { Authorization: `Bearer ${access_token}` },
+      });
+
+      if (!meRes.ok) {
+        setError("Failed to load user profile.");
+        return;
+      }
+
+      const profile = (await meRes.json()) as {
+        userId: string;
+        email: string;
+      };
+
+      localStorage.setItem("access_token", access_token);
+      localStorage.setItem("session", profile.userId);
+      localStorage.setItem(
+        "user",
+        JSON.stringify({ id: profile.userId, email: profile.email }),
+      );
+
       router.push("/");
-    } else {
-      alert("Invalid credentials");
+    } catch {
+      setError("Unable to reach server. Make sure the backend is running.");
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -62,6 +104,12 @@ export default function LoginPage() {
         >
           <h2 className="text-2xl font-bold">Sign In</h2>
 
+          {error && (
+            <div className="rounded bg-red-950/70 border border-red-700 px-3 py-2 text-sm text-red-200 text-left">
+              {error}
+            </div>
+          )}
+
           <input
             type="email"
             placeholder="Email"
@@ -78,8 +126,12 @@ export default function LoginPage() {
             className="w-full p-3 bg-gray-700/80 rounded text-white outline-none focus:ring-2 focus:ring-red-600"
           />
 
-          <button className="w-full bg-red-600 py-3 rounded-md font-semibold hover:bg-red-700">
-            Sign In
+          <button
+            type="submit"
+            disabled={submitting}
+            className="w-full bg-red-600 py-3 rounded-md font-semibold hover:bg-red-700 disabled:opacity-60"
+          >
+            {submitting ? "Signing In..." : "Sign In"}
           </button>
 
           <div className="flex items-center justify-between text-sm text-gray-400 mt-2">
