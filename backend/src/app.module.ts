@@ -9,6 +9,7 @@ import { AuthModule } from './auth/auth.module';
 import { VideosModule } from './videos/videos.module';
 import { MyListModule } from './my-list/my-list.module';
 import { WatchHistoryModule } from './watch-history/watch-history.module';
+import { ProfilesModule } from './profiles/profiles.module';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { WatchHistoryModule } from './watch-history/watch-history.module';
     VideosModule,
     MyListModule,
     WatchHistoryModule,
+    ProfilesModule,
   ],
   controllers: [AppController],
   providers: [AppService],
