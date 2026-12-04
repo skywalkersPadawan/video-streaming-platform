@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
@@ -17,21 +17,33 @@ export class VideosService {
   }
 
   async getVideos(page = 1, limit = 10) {
+    const safePage = Math.max(1, Number.isFinite(page) ? page : 1);
+    const safeLimit = Math.min(
+      100,
+      Math.max(1, Number.isFinite(limit) ? limit : 10),
+    );
+
     const videos = await this.prisma.video.findMany({
-      skip: (page - 1) * limit,
-      take: limit,
+      skip: (safePage - 1) * safeLimit,
+      take: safeLimit,
       orderBy: { createdAt: 'desc' },
     });
 
     return videos.map((video) => ({
       ...video,
-      streamUrl: '/streams/video-1772975721459-883177471/playlist.m3u8',
+      streamUrl: video.videoUrl,
     }));
   }
 
   async getVideoById(id: string) {
-    return this.prisma.video.findUnique({
+    const video = await this.prisma.video.findUnique({
       where: { id },
     });
+
+    if (!video) {
+      throw new NotFoundException(`Video ${id} not found`);
+    }
+
+    return video;
   }
 }
