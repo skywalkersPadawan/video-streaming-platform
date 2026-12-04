@@ -9,7 +9,7 @@ export default function SignUpPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
-  const handleSignup = (e?: any) => {
+  const handleSignup = (e?: React.FormEvent<HTMLFormElement>) => {
     if (e) e.preventDefault();
 
     if (!email || !password) {

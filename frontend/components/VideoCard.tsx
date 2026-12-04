@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 
 interface Props {
   id: string;
@@ -14,9 +15,12 @@ export default function VideoCard({ id, title, thumbnail }: Props) {
       <div className="group relative min-w-[220px] cursor-pointer transition-all duration-300 ease-out hover:scale-110 hover:z-30">
         {/* Thumbnail */}
         <div className="overflow-hidden rounded-lg shadow-md group-hover:shadow-2xl">
-          <img
+          <Image
             src={thumbnail}
             alt={title}
+            width={220}
+            height={130}
+            unoptimized
             className="w-full h-[130px] object-cover transition-transform duration-300 group-hover:scale-110"
           />
         </div>

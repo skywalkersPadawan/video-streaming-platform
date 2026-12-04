@@ -1,8 +1,12 @@
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL!;
+const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
 
 export const addToMyList = async (movieId: number) => {
   const userId = localStorage.getItem("session");
-  const res = await fetch("http://localhost:3001/my-list/add", {
+  if (!userId) {
+    throw new Error("User not logged in");
+  }
+
+  const res = await fetch(`${BASE_URL}/my-list/add`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -58,6 +62,7 @@ export const getMyList = async () => {
 
 export const saveProgress = async (movieId: number, progress: number) => {
   const userId = localStorage.getItem("session");
+  if (!userId) return;
 
   await fetch(`${BASE_URL}/watch-history/save`, {
     method: "POST",
@@ -70,10 +75,13 @@ export const saveProgress = async (movieId: number, progress: number) => {
 
 export const getProgress = async (movieId: number) => {
   const userId = localStorage.getItem("session");
+  if (!userId) return null;
 
   const res = await fetch(`${BASE_URL}/watch-history/${userId}/${movieId}`);
+  if (!res.ok) return null;
 
-  return res.json();
+  const text = await res.text();
+  return text ? JSON.parse(text) : null;
 };
 
 export type WatchHistoryItem = {

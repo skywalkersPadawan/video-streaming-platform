@@ -21,54 +21,16 @@ export default function PlayerPage() {
 
   useEffect(() => {
     const video = videoRef.current;
-    if (!video) return;
+    if (!video || Number.isNaN(movieId)) return;
 
-    const init = async () => {
-      // Load previous progress
-      const progressData = await getProgress(movieId);
+    let hls: Hls | null = null;
+    let lastSaved = 0;
+    let isCancelled = false;
 
-      const savedTime = progressData?.progress || 0;
-
-      video.onloadedmetadata = () => {
-        if (savedTime > 0) {
-          video.currentTime = savedTime;
-        }
-      };
-
-      const streamUrl = `${BASE_URL}/streams/${movieId}/master.m3u8`;
-
-      try {
-        const res = await fetch(streamUrl, { method: "HEAD" });
-
-        if (res.ok) {
-          if (video.canPlayType("application/vnd.apple.mpegurl")) {
-            video.src = streamUrl;
-          } else if (Hls.isSupported()) {
-            const hls = new Hls();
-            hls.loadSource(streamUrl);
-            hls.attachMedia(video);
-          }
-
-          video.onloadedmetadata = () => {
-            if (savedTime > 0) {
-              video.currentTime = savedTime;
-            }
-          };
-
-          // throttled progress saving
-          let lastSaved = 0;
-
-          video.addEventListener("timeupdate", () => {
-            if (video.currentTime - lastSaved > 5) {
-              lastSaved = video.currentTime;
-              saveProgress(movieId, video.currentTime);
-            }
-          });
-        } else {
-          await fetchTrailer();
-        }
-      } catch {
-        await fetchTrailer();
+    const handleTimeUpdate = () => {
+      if (video.currentTime - lastSaved > 5) {
+        lastSaved = video.currentTime;
+        saveProgress(movieId, video.currentTime);
       }
     };
 
@@ -84,7 +46,7 @@ export default function PlayerPage() {
           (vid) => vid.type === "Trailer" && vid.site === "YouTube",
         );
 
-        if (trailer) {
+        if (trailer && !isCancelled) {
           setTrailerKey(trailer.key);
         }
       } catch (err) {
@@ -92,7 +54,52 @@ export default function PlayerPage() {
       }
     };
 
+    const init = async () => {
+      // Load previous progress
+      const progressData = await getProgress(movieId);
+      if (isCancelled) return;
+
+      const savedTime = progressData?.progress || 0;
+
+      video.onloadedmetadata = () => {
+        if (savedTime > 0) {
+          video.currentTime = savedTime;
+        }
+      };
+
+      const streamUrl = `${BASE_URL}/streams/${movieId}/playlist.m3u8`;
+
+      try {
+        const res = await fetch(streamUrl, { method: "HEAD" });
+        if (isCancelled) return;
+
+        if (res.ok) {
+          if (video.canPlayType("application/vnd.apple.mpegurl")) {
+            video.src = streamUrl;
+          } else if (Hls.isSupported()) {
+            hls = new Hls();
+            hls.loadSource(streamUrl);
+            hls.attachMedia(video);
+          }
+
+          video.addEventListener("timeupdate", handleTimeUpdate);
+        } else {
+          await fetchTrailer();
+        }
+      } catch {
+        await fetchTrailer();
+      }
+    };
+
     init();
+
+    return () => {
+      isCancelled = true;
+      video.removeEventListener("timeupdate", handleTimeUpdate);
+      if (hls) {
+        hls.destroy();
+      }
+    };
   }, [movieId]);
 
   return (
