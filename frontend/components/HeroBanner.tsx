@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import {
@@ -30,7 +30,9 @@ export default function HeroBanner({
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [autoplayEnabled, setAutoplayEnabled] = useState(true);
+  const [trailerEnded, setTrailerEnded] = useState(false);
   const router = useRouter();
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
 
   useEffect(() => {
     const load = async () => {
@@ -54,6 +56,39 @@ export default function HeroBanner({
     load();
   }, []);
 
+  useEffect(() => {
+    const handleMessage = (event: MessageEvent) => {
+      if (event.origin !== "https://www.youtube.com") return;
+      try {
+        const data =
+          typeof event.data === "string" ? JSON.parse(event.data) : event.data;
+        if (data?.event === "onStateChange" && data?.info === 0) {
+          setTrailerEnded(true);
+        }
+      } catch {
+        // Ignore non-JSON YouTube messages
+      }
+    };
+
+    window.addEventListener("message", handleMessage);
+    return () => window.removeEventListener("message", handleMessage);
+  }, []);
+
+  const handleToggleMute = () => {
+    setMuted((prev) => {
+      const next = !prev;
+      iframeRef.current?.contentWindow?.postMessage(
+        JSON.stringify({
+          event: "command",
+          func: next ? "mute" : "unMute",
+          args: [],
+        }),
+        "https://www.youtube.com",
+      );
+      return next;
+    });
+  };
+
   const handleToggleList = async (movie: Movie) => {
     const inList = myListIds.includes(movie.id);
 
@@ -70,8 +105,9 @@ export default function HeroBanner({
         setToast({ message: "Added to My List", type: "success" });
       }
     } catch (err) {
-      console.error(err);
-      setToast({ message: "Failed to update My List", type: "error" });
+      const message =
+        err instanceof Error ? err.message : "Failed to update My List";
+      setToast({ message, type: "error" });
     }
   };
 
@@ -98,17 +134,24 @@ export default function HeroBanner({
   }
 
   const title = featured.title || featured.name || "Featured";
-  const showTrailer = autoplayEnabled && trailerKey;
+  const showTrailer = autoplayEnabled && Boolean(trailerKey) && !trailerEnded;
 
   return (
     <>
       <div className="relative min-h-[50vh] sm:min-h-[60vh] md:h-[75vh] w-full flex items-end text-white overflow-hidden">
         {showTrailer ? (
           <iframe
+            ref={iframeRef}
             title={`${title} trailer`}
             className="absolute inset-0 w-full h-full pointer-events-none scale-[1.35] origin-center"
-            src={`https://www.youtube.com/embed/${trailerKey}?autoplay=1&mute=${muted ? 1 : 0}&loop=1&playlist=${trailerKey}&controls=0&showinfo=0&rel=0&modestbranding=1&playsinline=1`}
+            src={`https://www.youtube.com/embed/${trailerKey}?autoplay=1&mute=1&controls=0&rel=0&modestbranding=1&playsinline=1&enablejsapi=1`}
             allow="autoplay; encrypted-media"
+            onLoad={() => {
+              iframeRef.current?.contentWindow?.postMessage(
+                JSON.stringify({ event: "listening" }),
+                "https://www.youtube.com",
+              );
+            }}
           />
         ) : (
           <Image
@@ -127,7 +170,7 @@ export default function HeroBanner({
         {showTrailer && (
           <button
             type="button"
-            onClick={() => setMuted((m) => !m)}
+            onClick={handleToggleMute}
             className="absolute bottom-24 right-4 sm:right-10 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-white/40 bg-black/50 text-white hover:bg-black/70 transition-colors"
             aria-label={muted ? "Unmute trailer" : "Mute trailer"}
           >

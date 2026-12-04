@@ -94,8 +94,9 @@ export default function VideoRow({
         setToast({ message: "Added to My List", type: "success" });
       }
     } catch (err) {
-      console.error(err);
-      setToast({ message: "Failed to update My List", type: "error" });
+      const message =
+        err instanceof Error ? err.message : "Failed to update My List";
+      setToast({ message, type: "error" });
     }
   };
 
@@ -105,7 +106,7 @@ export default function VideoRow({
     <div className="px-4 sm:px-6 lg:px-10">
       <h2 className="text-lg sm:text-xl font-bold mb-3">{title}</h2>
 
-      <div className="relative group/row -my-4 py-8 overflow-visible">
+      <div className="relative group/row hover:z-20 -my-4 py-8 overflow-visible">
         {!loading && canScrollLeft && (
           <button
             type="button"
