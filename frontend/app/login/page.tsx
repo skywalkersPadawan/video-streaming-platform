@@ -62,7 +62,7 @@ export default function LoginPage() {
         JSON.stringify({ id: profile.userId, email: profile.email }),
       );
 
-      router.push("/");
+      router.push("/profiles");
     } catch {
       setError("Unable to reach server. Make sure the backend is running.");
     } finally {

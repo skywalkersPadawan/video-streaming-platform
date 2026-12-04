@@ -12,6 +12,7 @@ import RowSkeleton from "@/components/RowSkeleton";
 import { useMyList } from "@/hooks/useMyList";
 import { addToMyList, removeFromMyList } from "@/lib/api";
 import { searchMovies, type Movie } from "@/lib/tmdb";
+import { getMaturityRating } from "@/lib/profile";
 
 function SearchResults() {
   const searchParams = useSearchParams();
@@ -30,7 +31,7 @@ function SearchResults() {
     const timer = setTimeout(async () => {
       setLoading(true);
       try {
-        const movies = await searchMovies(query);
+        const movies = await searchMovies(query, getMaturityRating());
         setResults(movies.filter((m) => Boolean(m.poster_path)));
       } catch {
         setResults([]);

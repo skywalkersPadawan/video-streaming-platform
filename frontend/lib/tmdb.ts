@@ -38,14 +38,32 @@ export const fetchMovieById = async (id: number): Promise<Movie> => {
   return res.json();
 };
 
-export const searchMovies = async (query: string): Promise<Movie[]> => {
+export const searchMovies = async (
+  query: string,
+  maturityRating: "all" | "teen" | "kids" = "all",
+): Promise<Movie[]> => {
   if (!query.trim()) return [];
 
   const res = await fetch(
-    `${BASE_URL}/search/movie?api_key=${API_KEY}&query=${encodeURIComponent(query)}`,
+    `${BASE_URL}/search/movie?api_key=${API_KEY}&include_adult=false&query=${encodeURIComponent(query)}`,
   );
   const data = await res.json();
-  return data.results ?? [];
+  const results = (data.results ?? []) as Array<
+    Movie & { adult?: boolean; genre_ids?: number[] }
+  >;
+
+  if (maturityRating === "kids") {
+    const kidsAllowedGenres = new Set([16, 10751, 12, 35, 14]);
+    return results.filter(
+      (m) =>
+        !m.adult &&
+        (!m.genre_ids ||
+          m.genre_ids.length === 0 ||
+          m.genre_ids.some((id) => kidsAllowedGenres.has(id))),
+    );
+  }
+
+  return results.filter((m) => !m.adult);
 };
 
 export type TmdbVideo = {

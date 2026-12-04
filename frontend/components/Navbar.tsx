@@ -7,8 +7,12 @@ import Image from "next/image";
 import { searchMovies, type Movie } from "@/lib/tmdb";
 import {
   AVATAR_COLORS,
-  type AvatarColor,
+  clearActiveProfile,
+  getActiveProfile,
   getAvatar,
+  getMaturityRating,
+  type ActiveProfile,
+  type AvatarColor,
 } from "@/lib/profile";
 
 function SearchIcon() {
@@ -56,6 +60,9 @@ export default function Navbar({ variant = "default" }: { variant?: "default" | 
   const [searchResults, setSearchResults] = useState<Movie[]>([]);
   const [profileOpen, setProfileOpen] = useState(false);
   const [avatarColor, setAvatarColor] = useState<AvatarColor>("red");
+  const [activeProfile, setActiveProfileState] = useState<ActiveProfile | null>(
+    null,
+  );
   const router = useRouter();
   const searchRef = useRef<HTMLDivElement>(null);
   const profileRef = useRef<HTMLDivElement>(null);
@@ -66,9 +73,13 @@ export default function Navbar({ variant = "default" }: { variant?: "default" | 
       setMounted(true);
       setIsLoggedIn(!!session);
       setAvatarColor(getAvatar());
+      setActiveProfileState(getActiveProfile());
     });
 
-    const onProfileUpdate = () => setAvatarColor(getAvatar());
+    const onProfileUpdate = () => {
+      setAvatarColor(getAvatar());
+      setActiveProfileState(getActiveProfile());
+    };
     window.addEventListener("profile-updated", onProfileUpdate);
     return () => window.removeEventListener("profile-updated", onProfileUpdate);
   }, []);
@@ -101,7 +112,7 @@ export default function Navbar({ variant = "default" }: { variant?: "default" | 
 
     const timer = setTimeout(async () => {
       try {
-        const results = await searchMovies(searchQuery);
+        const results = await searchMovies(searchQuery, getMaturityRating());
         setSearchResults(results.slice(0, 6));
       } catch {
         setSearchResults([]);
@@ -139,7 +150,9 @@ export default function Navbar({ variant = "default" }: { variant?: "default" | 
     localStorage.removeItem("access_token");
     localStorage.removeItem("session");
     localStorage.removeItem("user");
+    clearActiveProfile();
     setIsLoggedIn(false);
+    setActiveProfileState(null);
     setProfileOpen(false);
     closeMobile();
     router.push("/login");
@@ -333,13 +346,32 @@ export default function Navbar({ variant = "default" }: { variant?: "default" | 
       </button>
 
       {profileOpen && (
-        <div className="absolute top-full right-0 mt-2 w-48 bg-zinc-900/95 border border-zinc-700 rounded-md shadow-2xl overflow-hidden z-50">
+        <div className="absolute top-full right-0 mt-2 w-52 bg-zinc-900/95 border border-zinc-700 rounded-md shadow-2xl overflow-hidden z-50">
+          {activeProfile && (
+            <div className="px-4 py-2.5 border-b border-zinc-800 flex items-center justify-between">
+              <span className="text-xs font-semibold text-white truncate">
+                {activeProfile.name}
+              </span>
+              {activeProfile.isKids && (
+                <span className="rounded bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-bold text-sky-300">
+                  KIDS
+                </span>
+              )}
+            </div>
+          )}
+          <Link
+            href="/profiles"
+            className="block px-4 py-2.5 text-sm text-gray-200 hover:bg-zinc-800 transition-colors"
+            onClick={() => setProfileOpen(false)}
+          >
+            {activeProfile?.isKids ? "Exit Kids Mode" : "Switch Profiles"}
+          </Link>
           <Link
             href="/profile"
             className="block px-4 py-2.5 text-sm text-gray-200 hover:bg-zinc-800 transition-colors"
             onClick={() => setProfileOpen(false)}
           >
-            Account
+            Account &amp; Parental
           </Link>
           <Link
             href="/my-list"
