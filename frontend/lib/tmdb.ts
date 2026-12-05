@@ -72,8 +72,27 @@ export type TmdbVideo = {
   key: string;
 };
 
+export type TvSeasonSummary = {
+  id: number;
+  name: string;
+  season_number: number;
+  episode_count: number;
+};
+
+export type TvEpisode = {
+  id: number;
+  name: string;
+  overview?: string;
+  episode_number: number;
+  season_number: number;
+  runtime?: number;
+  still_path?: string | null;
+};
+
 export type MovieDetails = Movie & {
   vote_average?: number;
+  number_of_seasons?: number;
+  seasons?: TvSeasonSummary[];
   genres?: Array<{ id: number; name: string }>;
   credits?: {
     cast?: Array<{ id: number; name: string; character?: string }>;
@@ -123,4 +142,28 @@ export const fetchMovieDetails = async (
     `${BASE_URL}/${mediaType}/${movieId}?api_key=${API_KEY}&append_to_response=credits,similar,videos`,
   );
   return res.json();
+};
+
+export const fetchTvSeasonEpisodes = async (
+  tvId: number,
+  seasonNumber: number,
+): Promise<TvEpisode[]> => {
+  const res = await fetch(
+    `${BASE_URL}/tv/${tvId}/season/${seasonNumber}?api_key=${API_KEY}`,
+  );
+  const data = await res.json();
+  return data.episodes ?? [];
+};
+
+export const fetchTvEpisodeTrailerKey = async (
+  tvId: number,
+  seasonNumber: number,
+  episodeNumber: number,
+): Promise<string | null> => {
+  const res = await fetch(
+    `${BASE_URL}/tv/${tvId}/season/${seasonNumber}/episode/${episodeNumber}/videos?api_key=${API_KEY}`,
+  );
+  const data = await res.json();
+  const epKey = pickPreferredTrailerKey(data.results ?? []);
+  return epKey ?? fetchMovieTrailerKey(tvId, "tv");
 };

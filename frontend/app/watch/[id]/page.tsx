@@ -4,7 +4,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Hls from "hls.js";
 import { saveProgress, getProgress, getVideoById } from "@/lib/api";
-import { fetchMovieTrailerKey } from "@/lib/tmdb";
+import { fetchMovieTrailerKey, fetchTvEpisodeTrailerKey } from "@/lib/tmdb";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
 
@@ -42,6 +42,14 @@ function PlayerContent() {
   const numericId = Number(rawId);
   const isCustomVideo = Boolean(rawId) && Number.isNaN(numericId);
   const mediaType = searchParams.get("type") === "tv" ? "tv" : "movie";
+  const seasonParam = Number(searchParams.get("season"));
+  const episodeParam = Number(searchParams.get("episode"));
+  const hasEpisode =
+    mediaType === "tv" &&
+    Number.isInteger(seasonParam) &&
+    seasonParam > 0 &&
+    Number.isInteger(episodeParam) &&
+    episodeParam > 0;
 
   useEffect(() => {
     const video = videoRef.current;
@@ -61,7 +69,9 @@ function PlayerContent() {
 
     const loadTrailerFallback = async () => {
       try {
-        const key = await fetchMovieTrailerKey(numericId, mediaType);
+        const key = hasEpisode
+          ? await fetchTvEpisodeTrailerKey(numericId, seasonParam, episodeParam)
+          : await fetchMovieTrailerKey(numericId, mediaType);
         if (isCancelled) return;
 
         if (key) {
@@ -152,7 +162,7 @@ function PlayerContent() {
         hls.destroy();
       }
     };
-  }, [rawId, numericId, isCustomVideo, mediaType]);
+  }, [rawId, numericId, isCustomVideo, mediaType, hasEpisode, seasonParam, episodeParam]);
 
   return (
     <div className="relative bg-black min-h-dvh flex items-center justify-center px-3 sm:px-4 py-4 text-white">
@@ -164,9 +174,9 @@ function PlayerContent() {
         >
           ← Back
         </button>
-        {videoTitle && (
+        {(videoTitle || hasEpisode) && (
           <span className="rounded-full bg-zinc-900/80 border border-zinc-800 px-4 py-2 text-sm font-semibold text-white">
-            {videoTitle}
+            {videoTitle ?? `Season ${seasonParam} · Episode ${episodeParam}`}
           </span>
         )}
       </div>

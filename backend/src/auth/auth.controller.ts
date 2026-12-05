@@ -32,4 +32,10 @@ export class AuthController {
   getProfile(@Request() req: AuthenticatedRequest) {
     return req.user;
   }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('activity')
+  getActivity(@Request() req: AuthenticatedRequest) {
+    return this.authService.getActivity(req.user.userId);
+  }
 }

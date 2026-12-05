@@ -382,3 +382,28 @@ export const getVideoById = async (id: string): Promise<CustomVideo | null> => {
     return null;
   }
 };
+
+export type AccountActivity = {
+  email: string;
+  createdAt: string;
+  lastLoginAt: string | null;
+  profileCount: number;
+  myListCount: number;
+  watchHistoryCount: number;
+  uploadedVideosCount: number;
+};
+
+export const getAccountActivity = async (): Promise<AccountActivity | null> => {
+  const token = getAuthToken();
+  if (!token) return null;
+
+  try {
+    const res = await fetch(`${BASE_URL}/auth/activity`, {
+      headers: getAuthHeaders(token),
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+};

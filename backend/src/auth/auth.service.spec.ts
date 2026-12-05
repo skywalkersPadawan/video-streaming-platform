@@ -12,7 +12,12 @@ describe('AuthService', () => {
         AuthService,
         {
           provide: PrismaService,
-          useValue: { user: { findUnique: jest.fn() } },
+          useValue: {
+            user: { findUnique: jest.fn(), update: jest.fn() },
+            myList: { count: jest.fn() },
+            watchHistory: { count: jest.fn() },
+            video: { count: jest.fn() },
+          },
         },
         {
           provide: JwtService,

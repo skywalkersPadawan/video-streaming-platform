@@ -25,10 +25,49 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { lastLoginAt: new Date() },
+    });
+
     const payload = { sub: user.id, email: user.email };
 
     return {
       access_token: this.jwtService.sign(payload),
+    };
+  }
+
+  async getActivity(userId: string) {
+    const [user, myListCount, watchHistoryCount, uploadedVideosCount] =
+      await Promise.all([
+        this.prisma.user.findUnique({
+          where: { id: userId },
+          select: {
+            email: true,
+            createdAt: true,
+            lastLoginAt: true,
+            _count: { select: { profiles: true } },
+          },
+        }),
+        this.prisma.myList.count({ where: { userId } }),
+        this.prisma.watchHistory.count({
+          where: { userId, progress: { gt: 0 } },
+        }),
+        this.prisma.video.count(),
+      ]);
+
+    if (!user) {
+      throw new UnauthorizedException('User not found');
+    }
+
+    return {
+      email: user.email,
+      createdAt: user.createdAt,
+      lastLoginAt: user.lastLoginAt,
+      profileCount: user._count.profiles,
+      myListCount,
+      watchHistoryCount,
+      uploadedVideosCount,
     };
   }
 }

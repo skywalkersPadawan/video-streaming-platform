@@ -5,10 +5,12 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
   fetchMovieDetails,
+  fetchTvSeasonEpisodes,
   getMediaType,
   pickPreferredTrailerKey,
   type Movie,
   type MovieDetails,
+  type TvEpisode,
 } from "@/lib/tmdb";
 import { getAutoplayTrailers } from "@/lib/profile";
 import VolumeIcon from "./VolumeIcon";
@@ -40,6 +42,8 @@ export default function MovieDetailModal({
   const [trailerEnded, setTrailerEnded] = useState(false);
   const [muted, setMuted] = useState(true);
   const [autoplayEnabled] = useState<boolean>(() => getAutoplayTrailers());
+  const [selectedSeason, setSelectedSeason] = useState<number>(1);
+  const [episodes, setEpisodes] = useState<TvEpisode[]>([]);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
 
   useEffect(() => {
@@ -65,6 +69,14 @@ export default function MovieDetailModal({
         if (cancelled) return;
         setDetails(data);
         setTrailerKey(pickPreferredTrailerKey(data.videos?.results ?? []));
+        const regularSeasons = (data.seasons ?? []).filter(
+          (s) => s.season_number > 0,
+        );
+        const firstSeason =
+          regularSeasons[0]?.season_number ??
+          data.seasons?.[0]?.season_number ??
+          1;
+        setSelectedSeason(firstSeason);
       })
       .catch((err) => {
         console.error("Failed to fetch movie details:", err);
@@ -75,12 +87,33 @@ export default function MovieDetailModal({
     };
   }, [activeMovie]);
 
+  const isTv = getMediaType(activeMovie) === "tv";
+  const seasons = (details?.seasons ?? []).filter((s) => s.season_number > 0);
+
+  useEffect(() => {
+    if (!isTv || !details) return;
+    let cancelled = false;
+
+    fetchTvSeasonEpisodes(activeMovie.id, selectedSeason)
+      .then((eps) => {
+        if (!cancelled) setEpisodes(eps);
+      })
+      .catch(() => {
+        if (!cancelled) setEpisodes([]);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeMovie.id, isTv, details, selectedSeason]);
+
   const handleSelectMovie = (nextMovie: Movie) => {
     setActiveMovie(nextMovie);
     setDetails(null);
     setTrailerKey(null);
     setTrailerEnded(false);
     setMuted(true);
+    setEpisodes([]);
   };
 
   useEffect(() => {
@@ -262,6 +295,77 @@ export default function MovieDetailModal({
               <span className="text-zinc-500">Cast: </span>
               {cast.map((actor) => actor.name).join(", ")}
             </p>
+          )}
+
+          {isTv && seasons.length > 0 && (
+            <div className="pt-2 border-t border-zinc-800 space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="text-sm font-semibold text-white">Episodes</h3>
+                <select
+                  aria-label="Select season"
+                  value={selectedSeason}
+                  onChange={(e) => setSelectedSeason(Number(e.target.value))}
+                  className="rounded bg-zinc-800 border border-zinc-700 px-3 py-1.5 text-xs font-medium text-white focus:outline-none focus:border-white"
+                >
+                  {seasons.map((s) => (
+                    <option key={s.id} value={s.season_number}>
+                      {s.name || `Season ${s.season_number}`}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="max-h-72 overflow-y-auto space-y-2 pr-1">
+                {episodes.map((ep) => (
+                  <button
+                    key={ep.id}
+                    type="button"
+                    onClick={() =>
+                      router.push(
+                        `/watch/${activeMovie.id}?type=tv&season=${selectedSeason}&episode=${ep.episode_number}`,
+                      )
+                    }
+                    className="w-full flex items-center gap-3 rounded-md bg-zinc-800/60 hover:bg-zinc-800 border border-zinc-800 p-2.5 text-left transition-colors"
+                  >
+                    <span className="w-6 text-center text-sm font-bold text-zinc-400 shrink-0">
+                      {ep.episode_number}
+                    </span>
+                    <div className="relative w-28 aspect-video rounded overflow-hidden bg-zinc-950 shrink-0">
+                      {ep.still_path ? (
+                        <Image
+                          src={`https://image.tmdb.org/t/p/w300${ep.still_path}`}
+                          alt={ep.name}
+                          fill
+                          className="object-cover"
+                          sizes="112px"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-[10px] text-zinc-500">
+                          Ep {ep.episode_number}
+                        </div>
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs font-semibold text-white truncate">
+                          {ep.name}
+                        </p>
+                        {ep.runtime && (
+                          <span className="text-[11px] text-zinc-400 shrink-0">
+                            {ep.runtime}m
+                          </span>
+                        )}
+                      </div>
+                      {ep.overview && (
+                        <p className="text-[11px] text-zinc-400 line-clamp-2 mt-0.5">
+                          {ep.overview}
+                        </p>
+                      )}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
           )}
 
           {similar.length > 0 && (

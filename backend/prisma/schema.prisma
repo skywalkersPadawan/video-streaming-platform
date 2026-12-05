@@ -9,6 +9,7 @@ model User {
   email           String    @unique
   password        String
   parentalPinHash String?
+  lastLoginAt     DateTime?
   createdAt       DateTime  @default(now())
   profiles        Profile[]
 }
