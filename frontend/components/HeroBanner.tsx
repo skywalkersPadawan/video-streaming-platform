@@ -9,7 +9,7 @@ import {
   type Movie,
 } from "@/lib/tmdb";
 import { addToMyList, removeFromMyList } from "@/lib/api";
-import { getAutoplayTrailers } from "@/lib/profile";
+import { getAutoplayTrailers, getMaturityRating } from "@/lib/profile";
 import MovieDetailModal from "./MovieDetailModal";
 import VolumeIcon from "./VolumeIcon";
 import type { ToastState } from "./Toast";
@@ -46,7 +46,14 @@ export default function HeroBanner({
     const load = async () => {
       try {
         setAutoplayEnabled(getAutoplayTrailers());
-        const movies = await fetchMovies("/trending/movie/day");
+        const maturity = getMaturityRating();
+        const endpoint =
+          maturity === "kids"
+            ? "/discover/movie?certification_country=US&certification.lte=PG&with_genres=16,10751&sort_by=popularity.desc"
+            : maturity === "teen"
+              ? "/discover/movie?certification_country=US&certification.lte=PG-13&sort_by=popularity.desc"
+              : "/trending/movie/day";
+        const movies = await fetchMovies(endpoint);
         const picks = movies.filter((m) => m.backdrop_path).slice(0, HERO_COUNT);
         if (picks.length === 0) return;
 

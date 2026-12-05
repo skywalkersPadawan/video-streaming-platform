@@ -7,9 +7,17 @@ import ContinueWatchingRow from "@/components/ContinueWatchingRow";
 import Footer from "@/components/Footer";
 import Toast from "@/components/Toast";
 import { useMyList } from "@/hooks/useMyList";
+import { useKidsGuard } from "@/hooks/useKidsGuard";
 
 export default function Home() {
+  const { ready, maturity } = useKidsGuard();
   const { myListIds, setMyListIds, toast, setToast } = useMyList();
+
+  if (!ready) {
+    return <main className="bg-black text-white min-h-screen" />;
+  }
+
+  const isTeen = maturity === "teen";
 
   return (
     <main className="bg-black text-white min-h-screen">
@@ -24,7 +32,11 @@ export default function Home() {
         <ContinueWatchingRow />
         <VideoRow
           title="Top 10 Movies Today"
-          endpoint="/trending/movie/day"
+          endpoint={
+            isTeen
+              ? "/discover/movie?certification_country=US&certification.lte=PG-13&sort_by=popularity.desc"
+              : "/trending/movie/day"
+          }
           variant="top10"
           myListIds={myListIds}
           setMyListIds={setMyListIds}
@@ -32,28 +44,44 @@ export default function Home() {
         />
         <VideoRow
           title="Trending Now"
-          endpoint="/trending/movie/week"
+          endpoint={
+            isTeen
+              ? "/discover/movie?certification_country=US&certification.lte=PG-13&sort_by=revenue.desc"
+              : "/trending/movie/week"
+          }
           myListIds={myListIds}
           setMyListIds={setMyListIds}
           setToast={setToast}
         />
         <VideoRow
           title="Top Rated"
-          endpoint="/movie/top_rated"
+          endpoint={
+            isTeen
+              ? "/discover/movie?certification_country=US&certification.lte=PG-13&sort_by=vote_average.desc&vote_count.gte=500"
+              : "/movie/top_rated"
+          }
           myListIds={myListIds}
           setMyListIds={setMyListIds}
           setToast={setToast}
         />
         <VideoRow
           title="Action Movies"
-          endpoint="/discover/movie?with_genres=28"
+          endpoint={
+            isTeen
+              ? "/discover/movie?with_genres=28&certification_country=US&certification.lte=PG-13"
+              : "/discover/movie?with_genres=28"
+          }
           myListIds={myListIds}
           setMyListIds={setMyListIds}
           setToast={setToast}
         />
         <VideoRow
           title="Comedy Movies"
-          endpoint="/discover/movie?with_genres=35"
+          endpoint={
+            isTeen
+              ? "/discover/movie?with_genres=35&certification_country=US&certification.lte=PG-13"
+              : "/discover/movie?with_genres=35"
+          }
           myListIds={myListIds}
           setMyListIds={setMyListIds}
           setToast={setToast}

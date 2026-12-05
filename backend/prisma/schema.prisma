@@ -23,15 +23,17 @@ model Video {
 }
 
 model Profile {
-  id             String   @id @default(uuid())
+  id             String         @id @default(uuid())
   name           String
   userId         String
-  avatarColor    String   @default("red")
-  isKids         Boolean  @default(false)
-  maturityRating String   @default("all")
-  createdAt      DateTime @default(now())
+  avatarColor    String         @default("red")
+  isKids         Boolean        @default(false)
+  maturityRating String         @default("all")
+  createdAt      DateTime       @default(now())
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  myList       MyList[]
+  watchHistory WatchHistory[]
 }
 
 model Movie {
@@ -45,20 +47,28 @@ model Movie {
 model MyList {
   id        String   @id @default(uuid())
   userId    String
+  profileId String?
   movieId   Int
   createdAt DateTime @default(now())
 
-  @@unique([userId, movieId])
+  profile Profile? @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, profileId, movieId])
+  @@index([userId, profileId])
 }
 
 model WatchHistory {
   id        String   @id @default(uuid())
   userId    String
+  profileId String?
   movieId   Int
   progress  Float
   updatedAt DateTime @updatedAt
 
-  @@unique([userId, movieId])
+  profile Profile? @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, profileId, movieId])
+  @@index([userId, profileId])
 }
 
 generator client {

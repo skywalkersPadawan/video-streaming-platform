@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsInt, IsNumber, Min } from 'class-validator';
+import { IsInt, IsNumber, IsOptional, IsUUID, Min } from 'class-validator';
 
 export class SaveWatchHistoryDto {
   @Type(() => Number)
@@ -10,4 +10,8 @@ export class SaveWatchHistoryDto {
   @IsNumber()
   @Min(0)
   progress!: number;
+
+  @IsOptional()
+  @IsUUID()
+  profileId?: string;
 }
