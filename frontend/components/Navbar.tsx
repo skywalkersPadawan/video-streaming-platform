@@ -374,6 +374,13 @@ export default function Navbar({ variant = "default" }: { variant?: "default" | 
             Account &amp; Parental
           </Link>
           <Link
+            href="/upload"
+            className="block px-4 py-2.5 text-sm text-gray-200 hover:bg-zinc-800 transition-colors"
+            onClick={() => setProfileOpen(false)}
+          >
+            Upload Video
+          </Link>
+          <Link
             href="/my-list"
             className="block px-4 py-2.5 text-sm text-gray-200 hover:bg-zinc-800 transition-colors"
             onClick={() => setProfileOpen(false)}

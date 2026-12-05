@@ -307,3 +307,78 @@ export const clearParentalPin = async (
   }
   return res.json();
 };
+
+export type CustomVideo = {
+  id: string;
+  title: string;
+  description: string;
+  videoUrl: string;
+  streamUrl: string;
+  thumbnail: string;
+  createdAt: string;
+};
+
+export const uploadVideoFile = async (
+  file: File,
+): Promise<{ streamUrl: string }> => {
+  const token = getAuthToken();
+  if (!token) throw new Error("Please sign in to upload videos");
+
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const res = await fetch(`${BASE_URL}/videos/upload`, {
+    method: "POST",
+    headers: getAuthHeaders(token),
+    body: formData,
+  });
+
+  if (!res.ok) {
+    throw new Error(await parseErrorMessage(res, "Failed to upload and transcode video"));
+  }
+  return res.json();
+};
+
+export const createVideo = async (data: {
+  title: string;
+  description: string;
+  videoUrl: string;
+  thumbnail: string;
+}): Promise<CustomVideo> => {
+  const token = getAuthToken();
+  if (!token) throw new Error("Please sign in to publish a video");
+
+  const res = await fetch(`${BASE_URL}/videos`, {
+    method: "POST",
+    headers: getAuthHeaders(token, true),
+    body: JSON.stringify(data),
+  });
+
+  if (!res.ok) {
+    throw new Error(await parseErrorMessage(res, "Failed to save video metadata"));
+  }
+  return res.json();
+};
+
+export const getVideos = async (
+  page = 1,
+  limit = 20,
+): Promise<CustomVideo[]> => {
+  try {
+    const res = await fetch(`${BASE_URL}/videos?page=${page}&limit=${limit}`);
+    if (!res.ok) return [];
+    return await res.json();
+  } catch {
+    return [];
+  }
+};
+
+export const getVideoById = async (id: string): Promise<CustomVideo | null> => {
+  try {
+    const res = await fetch(`${BASE_URL}/videos/${encodeURIComponent(id)}`);
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+};

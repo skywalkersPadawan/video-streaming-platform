@@ -4,6 +4,7 @@ import Navbar from "@/components/Navbar";
 import HeroBanner from "@/components/HeroBanner";
 import VideoRow from "@/components/VideoRow";
 import ContinueWatchingRow from "@/components/ContinueWatchingRow";
+import OriginalsRow from "@/components/OriginalsRow";
 import Footer from "@/components/Footer";
 import Toast from "@/components/Toast";
 import { useMyList } from "@/hooks/useMyList";
@@ -30,6 +31,7 @@ export default function Home() {
 
       <div className="space-y-6 sm:space-y-8 py-6">
         <ContinueWatchingRow />
+        <OriginalsRow />
         <VideoRow
           title="Top 10 Movies Today"
           endpoint={
