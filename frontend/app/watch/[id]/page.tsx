@@ -3,12 +3,32 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Hls from "hls.js";
-import { saveProgress, getProgress } from "@/lib/api";
-import { fetchMovieTrailerKey } from "@/lib/tmdb";
+import { saveProgress, getProgress, getVideoById } from "@/lib/api";
+import { fetchMovieTrailerKey, fetchTvEpisodeTrailerKey } from "@/lib/tmdb";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
 
 type PlayerStatus = "loading" | "hls" | "youtube" | "unavailable";
+
+function attachStreamSource(
+  video: HTMLVideoElement,
+  streamUrl: string,
+): Hls | null {
+  if (streamUrl.endsWith(".m3u8")) {
+    if (video.canPlayType("application/vnd.apple.mpegurl")) {
+      video.src = streamUrl;
+      return null;
+    }
+    if (Hls.isSupported()) {
+      const hls = new Hls();
+      hls.loadSource(streamUrl);
+      hls.attachMedia(video);
+      return hls;
+    }
+  }
+  video.src = streamUrl;
+  return null;
+}
 
 function PlayerContent() {
   const { id } = useParams();
@@ -16,16 +36,23 @@ function PlayerContent() {
   const router = useRouter();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [trailerKey, setTrailerKey] = useState<string | null>(null);
+  const [videoTitle, setVideoTitle] = useState<string | null>(null);
   const [status, setStatus] = useState<PlayerStatus>("loading");
-  const movieId = Number(id);
+  const rawId = Array.isArray(id) ? id[0] : (id ?? "");
+  const numericId = Number(rawId);
+  const isCustomVideo = Boolean(rawId) && Number.isNaN(numericId);
   const mediaType = searchParams.get("type") === "tv" ? "tv" : "movie";
+  const seasonParam = Number(searchParams.get("season"));
+  const episodeParam = Number(searchParams.get("episode"));
+  const hasEpisode =
+    mediaType === "tv" &&
+    Number.isInteger(seasonParam) &&
+    seasonParam > 0 &&
+    Number.isInteger(episodeParam) &&
+    episodeParam > 0;
 
   useEffect(() => {
     const video = videoRef.current;
-    if (!video || Number.isNaN(movieId)) {
-      setStatus("unavailable");
-      return;
-    }
 
     let hls: Hls | null = null;
     let lastSaved = 0;
@@ -34,15 +61,17 @@ function PlayerContent() {
     const timeoutId = window.setTimeout(() => controller.abort(), 2500);
 
     const handleTimeUpdate = () => {
-      if (video.currentTime - lastSaved > 5) {
+      if (!isCustomVideo && video && video.currentTime - lastSaved > 5) {
         lastSaved = video.currentTime;
-        saveProgress(movieId, video.currentTime);
+        saveProgress(numericId, video.currentTime);
       }
     };
 
     const loadTrailerFallback = async () => {
       try {
-        const key = await fetchMovieTrailerKey(movieId, mediaType);
+        const key = hasEpisode
+          ? await fetchTvEpisodeTrailerKey(numericId, seasonParam, episodeParam)
+          : await fetchMovieTrailerKey(numericId, mediaType);
         if (isCancelled) return;
 
         if (key) {
@@ -60,13 +89,40 @@ function PlayerContent() {
     };
 
     const init = async () => {
+      if (!video || !rawId) {
+        setStatus("unavailable");
+        return;
+      }
+
       setStatus("loading");
       setTrailerKey(null);
+      setVideoTitle(null);
 
-      const streamUrl = `${BASE_URL}/streams/${movieId}/playlist.m3u8`;
+      if (isCustomVideo) {
+        const customVideo = await getVideoById(rawId);
+        window.clearTimeout(timeoutId);
+        if (isCancelled) return;
+
+        const rawStream = customVideo?.streamUrl || customVideo?.videoUrl;
+        if (!customVideo || !rawStream) {
+          setStatus("unavailable");
+          return;
+        }
+
+        const resolvedUrl = rawStream.startsWith("http")
+          ? rawStream
+          : `${BASE_URL}${rawStream.startsWith("/") ? "" : "/"}${rawStream}`;
+
+        setVideoTitle(customVideo.title);
+        hls = attachStreamSource(video, resolvedUrl);
+        setStatus("hls");
+        return;
+      }
+
+      const streamUrl = `${BASE_URL}/streams/${numericId}/playlist.m3u8`;
 
       const [progressData, streamRes] = await Promise.all([
-        getProgress(movieId).catch(() => null),
+        getProgress(numericId).catch(() => null),
         fetch(streamUrl, {
           method: "HEAD",
           signal: controller.signal,
@@ -85,14 +141,7 @@ function PlayerContent() {
           }
         };
 
-        if (video.canPlayType("application/vnd.apple.mpegurl")) {
-          video.src = streamUrl;
-        } else if (Hls.isSupported()) {
-          hls = new Hls();
-          hls.loadSource(streamUrl);
-          hls.attachMedia(video);
-        }
-
+        hls = attachStreamSource(video, streamUrl);
         video.addEventListener("timeupdate", handleTimeUpdate);
         setStatus("hls");
       } else {
@@ -106,22 +155,31 @@ function PlayerContent() {
       isCancelled = true;
       window.clearTimeout(timeoutId);
       controller.abort();
-      video.removeEventListener("timeupdate", handleTimeUpdate);
+      if (video) {
+        video.removeEventListener("timeupdate", handleTimeUpdate);
+      }
       if (hls) {
         hls.destroy();
       }
     };
-  }, [movieId, mediaType]);
+  }, [rawId, numericId, isCustomVideo, mediaType, hasEpisode, seasonParam, episodeParam]);
 
   return (
     <div className="relative bg-black min-h-dvh flex items-center justify-center px-3 sm:px-4 py-4 text-white">
-      <button
-        type="button"
-        onClick={() => router.back()}
-        className="absolute top-4 left-4 z-20 rounded-full bg-zinc-900/80 border border-zinc-700 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800 transition-colors"
-      >
-        ← Back
-      </button>
+      <div className="absolute top-4 left-4 z-20 flex items-center gap-3">
+        <button
+          type="button"
+          onClick={() => router.back()}
+          className="rounded-full bg-zinc-900/80 border border-zinc-700 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800 transition-colors"
+        >
+          ← Back
+        </button>
+        {(videoTitle || hasEpisode) && (
+          <span className="rounded-full bg-zinc-900/80 border border-zinc-800 px-4 py-2 text-sm font-semibold text-white">
+            {videoTitle ?? `Season ${seasonParam} · Episode ${episodeParam}`}
+          </span>
+        )}
+      </div>
 
       {status === "loading" && (
         <div className="flex flex-col items-center gap-3 text-zinc-400">

@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Body,
+  Query,
   UseGuards,
   Request,
 } from '@nestjs/common';
@@ -26,16 +27,19 @@ export class MyListController {
 
   @Post('add')
   add(@Request() req: AuthenticatedRequest, @Body() body: MyListItemDto) {
-    return this.service.add(req.user.userId, body.movieId);
+    return this.service.add(req.user.userId, body.movieId, body.profileId);
   }
 
   @Delete('remove')
   remove(@Request() req: AuthenticatedRequest, @Body() body: MyListItemDto) {
-    return this.service.remove(req.user.userId, body.movieId);
+    return this.service.remove(req.user.userId, body.movieId, body.profileId);
   }
 
   @Get()
-  get(@Request() req: AuthenticatedRequest) {
-    return this.service.get(req.user.userId);
+  get(
+    @Request() req: AuthenticatedRequest,
+    @Query('profileId') profileId?: string,
+  ) {
+    return this.service.get(req.user.userId, profileId);
   }
 }

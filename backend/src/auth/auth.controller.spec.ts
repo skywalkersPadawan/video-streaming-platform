@@ -11,7 +11,7 @@ describe('AuthController', () => {
       providers: [
         {
           provide: AuthService,
-          useValue: { login: jest.fn() },
+          useValue: { login: jest.fn(), getActivity: jest.fn() },
         },
       ],
     }).compile();

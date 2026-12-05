@@ -1,6 +1,10 @@
-import type { AvatarColor, MaturityRating } from "./profile";
+import { getActiveProfile, type AvatarColor, type MaturityRating } from "./profile";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
+
+function getActiveProfileId(): string | undefined {
+  return getActiveProfile()?.id;
+}
 
 function getAuthToken(): string | null {
   if (typeof window === "undefined") return null;
@@ -24,12 +28,14 @@ export const addToMyList = async (movieId: number) => {
     throw new Error("Please sign in to save to My List");
   }
 
+  const profileId = getActiveProfileId();
+
   let res: Response;
   try {
     res = await fetch(`${BASE_URL}/my-list/add`, {
       method: "POST",
       headers: getAuthHeaders(token, true),
-      body: JSON.stringify({ movieId }),
+      body: JSON.stringify(profileId ? { movieId, profileId } : { movieId }),
     });
   } catch {
     throw new Error("Unable to reach server. Make sure the backend is running.");
@@ -52,12 +58,14 @@ export const removeFromMyList = async (movieId: number) => {
     throw new Error("Please sign in to update My List");
   }
 
+  const profileId = getActiveProfileId();
+
   let res: Response;
   try {
     res = await fetch(`${BASE_URL}/my-list/remove`, {
       method: "DELETE",
       headers: getAuthHeaders(token, true),
-      body: JSON.stringify({ movieId }),
+      body: JSON.stringify(profileId ? { movieId, profileId } : { movieId }),
     });
   } catch {
     throw new Error("Unable to reach server. Make sure the backend is running.");
@@ -80,7 +88,10 @@ export const getMyList = async () => {
     throw new Error("User not logged in");
   }
 
-  const res = await fetch(`${BASE_URL}/my-list`, {
+  const profileId = getActiveProfileId();
+  const query = profileId ? `?profileId=${encodeURIComponent(profileId)}` : "";
+
+  const res = await fetch(`${BASE_URL}/my-list${query}`, {
     headers: getAuthHeaders(token),
   });
 
@@ -95,11 +106,15 @@ export const saveProgress = async (movieId: number, progress: number) => {
   const token = getAuthToken();
   if (!token) return;
 
+  const profileId = getActiveProfileId();
+
   try {
     await fetch(`${BASE_URL}/watch-history/save`, {
       method: "POST",
       headers: getAuthHeaders(token, true),
-      body: JSON.stringify({ movieId, progress }),
+      body: JSON.stringify(
+        profileId ? { movieId, progress, profileId } : { movieId, progress },
+      ),
     });
   } catch {
     // Ignore background progress save network errors
@@ -110,8 +125,11 @@ export const getProgress = async (movieId: number) => {
   const token = getAuthToken();
   if (!token) return null;
 
+  const profileId = getActiveProfileId();
+  const query = profileId ? `?profileId=${encodeURIComponent(profileId)}` : "";
+
   try {
-    const res = await fetch(`${BASE_URL}/watch-history/${movieId}`, {
+    const res = await fetch(`${BASE_URL}/watch-history/${movieId}${query}`, {
       headers: getAuthHeaders(token),
     });
     if (!res.ok) return null;
@@ -133,8 +151,11 @@ export const getWatchHistory = async (): Promise<WatchHistoryItem[]> => {
   const token = getAuthToken();
   if (!token) return [];
 
+  const profileId = getActiveProfileId();
+  const query = profileId ? `?profileId=${encodeURIComponent(profileId)}` : "";
+
   try {
-    const res = await fetch(`${BASE_URL}/watch-history/list`, {
+    const res = await fetch(`${BASE_URL}/watch-history/list${query}`, {
       headers: getAuthHeaders(token),
     });
     if (!res.ok) return [];
@@ -285,4 +306,104 @@ export const clearParentalPin = async (
     throw new Error(await parseErrorMessage(res, "Failed to remove PIN"));
   }
   return res.json();
+};
+
+export type CustomVideo = {
+  id: string;
+  title: string;
+  description: string;
+  videoUrl: string;
+  streamUrl: string;
+  thumbnail: string;
+  createdAt: string;
+};
+
+export const uploadVideoFile = async (
+  file: File,
+): Promise<{ streamUrl: string }> => {
+  const token = getAuthToken();
+  if (!token) throw new Error("Please sign in to upload videos");
+
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const res = await fetch(`${BASE_URL}/videos/upload`, {
+    method: "POST",
+    headers: getAuthHeaders(token),
+    body: formData,
+  });
+
+  if (!res.ok) {
+    throw new Error(await parseErrorMessage(res, "Failed to upload and transcode video"));
+  }
+  return res.json();
+};
+
+export const createVideo = async (data: {
+  title: string;
+  description: string;
+  videoUrl: string;
+  thumbnail: string;
+}): Promise<CustomVideo> => {
+  const token = getAuthToken();
+  if (!token) throw new Error("Please sign in to publish a video");
+
+  const res = await fetch(`${BASE_URL}/videos`, {
+    method: "POST",
+    headers: getAuthHeaders(token, true),
+    body: JSON.stringify(data),
+  });
+
+  if (!res.ok) {
+    throw new Error(await parseErrorMessage(res, "Failed to save video metadata"));
+  }
+  return res.json();
+};
+
+export const getVideos = async (
+  page = 1,
+  limit = 20,
+): Promise<CustomVideo[]> => {
+  try {
+    const res = await fetch(`${BASE_URL}/videos?page=${page}&limit=${limit}`);
+    if (!res.ok) return [];
+    return await res.json();
+  } catch {
+    return [];
+  }
+};
+
+export const getVideoById = async (id: string): Promise<CustomVideo | null> => {
+  try {
+    const res = await fetch(`${BASE_URL}/videos/${encodeURIComponent(id)}`);
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+};
+
+export type AccountActivity = {
+  email: string;
+  createdAt: string;
+  lastLoginAt: string | null;
+  profileCount: number;
+  myListCount: number;
+  watchHistoryCount: number;
+  uploadedVideosCount: number;
+};
+
+export const getAccountActivity = async (): Promise<AccountActivity | null> => {
+  const token = getAuthToken();
+  if (!token) return null;
+
+  try {
+    const res = await fetch(`${BASE_URL}/auth/activity`, {
+      headers: getAuthHeaders(token),
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
 };

@@ -10,9 +10,11 @@ import Toast from "@/components/Toast";
 import type { ToastState } from "@/components/Toast";
 import {
   clearParentalPin,
+  getAccountActivity,
   getProfiles,
   setParentalPin,
   updateProfile,
+  type AccountActivity,
 } from "@/lib/api";
 import {
   AVATAR_COLORS,
@@ -62,6 +64,7 @@ export default function ProfilePage() {
   const [pendingMaturity, setPendingMaturity] = useState<MaturityRating | null>(
     null,
   );
+  const [activity, setActivity] = useState<AccountActivity | null>(null);
   const [toast, setToast] = useState<ToastState>(null);
 
   useEffect(() => {
@@ -100,6 +103,12 @@ export default function ProfilePage() {
         .catch(() => {
           // Ignore if offline
         });
+
+      getAccountActivity()
+        .then((data) => {
+          if (data) setActivity(data);
+        })
+        .catch(() => {});
     }
   }, []);
 
@@ -399,6 +408,54 @@ export default function ProfilePage() {
             </form>
           )}
         </section>
+
+        {activity && (
+          <section className="p-6 bg-zinc-900 rounded-lg border border-zinc-800 space-y-4">
+            <h2 className="text-lg font-semibold">Account &amp; Activity</h2>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="rounded bg-zinc-800/70 p-3">
+                <p className="text-xs text-zinc-400">Profiles</p>
+                <p className="text-xl font-bold text-white mt-0.5">
+                  {activity.profileCount}
+                </p>
+              </div>
+              <div className="rounded bg-zinc-800/70 p-3">
+                <p className="text-xs text-zinc-400">My List</p>
+                <p className="text-xl font-bold text-white mt-0.5">
+                  {activity.myListCount}
+                </p>
+              </div>
+              <div className="rounded bg-zinc-800/70 p-3">
+                <p className="text-xs text-zinc-400">Watched</p>
+                <p className="text-xl font-bold text-white mt-0.5">
+                  {activity.watchHistoryCount}
+                </p>
+              </div>
+              <div className="rounded bg-zinc-800/70 p-3">
+                <p className="text-xs text-zinc-400">Originals</p>
+                <p className="text-xl font-bold text-white mt-0.5">
+                  {activity.uploadedVideosCount}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-zinc-400 pt-1">
+              <span>
+                Member since{" "}
+                <strong className="text-zinc-200">
+                  {new Date(activity.createdAt).toLocaleDateString()}
+                </strong>
+              </span>
+              <span>
+                Last sign-in{" "}
+                <strong className="text-zinc-200">
+                  {activity.lastLoginAt
+                    ? new Date(activity.lastLoginAt).toLocaleString()
+                    : "Current session"}
+                </strong>
+              </span>
+            </div>
+          </section>
+        )}
 
         <button
           type="button"

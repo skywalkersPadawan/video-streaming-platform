@@ -44,6 +44,9 @@ export class VideosService {
       throw new NotFoundException(`Video ${id} not found`);
     }
 
-    return video;
+    return {
+      ...video,
+      streamUrl: video.videoUrl,
+    };
   }
 }

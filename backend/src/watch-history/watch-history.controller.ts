@@ -4,6 +4,7 @@ import {
   Body,
   Get,
   Param,
+  Query,
   ParseIntPipe,
   UseGuards,
   Request,
@@ -30,19 +31,28 @@ export class WatchHistoryController {
     @Request() req: AuthenticatedRequest,
     @Body() body: SaveWatchHistoryDto,
   ) {
-    return this.service.save(req.user.userId, body.movieId, body.progress);
+    return this.service.save(
+      req.user.userId,
+      body.movieId,
+      body.progress,
+      body.profileId,
+    );
   }
 
   @Get('list')
-  getAll(@Request() req: AuthenticatedRequest) {
-    return this.service.getAll(req.user.userId);
+  getAll(
+    @Request() req: AuthenticatedRequest,
+    @Query('profileId') profileId?: string,
+  ) {
+    return this.service.getAll(req.user.userId, profileId);
   }
 
   @Get(':movieId')
   get(
     @Request() req: AuthenticatedRequest,
     @Param('movieId', ParseIntPipe) movieId: number,
+    @Query('profileId') profileId?: string,
   ) {
-    return this.service.get(req.user.userId, movieId);
+    return this.service.get(req.user.userId, movieId, profileId);
   }
 }
