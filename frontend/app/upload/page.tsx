@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { createVideo, uploadVideoFile, type CustomVideo } from "@/lib/api";
+
+const emptySubscribe = () => () => {};
 
 const DEFAULT_THUMBNAIL =
   "https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=800&q=80";
@@ -19,8 +21,11 @@ export default function UploadPage() {
   const [submitting, setSubmitting] = useState(false);
   const [published, setPublished] = useState<CustomVideo | null>(null);
 
-  const isLoggedIn =
-    typeof window !== "undefined" && Boolean(localStorage.getItem("access_token"));
+  const isLoggedIn = useSyncExternalStore(
+    emptySubscribe,
+    () => Boolean(localStorage.getItem("access_token")),
+    () => false,
+  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -177,9 +182,17 @@ export default function UploadPage() {
             )}
 
             {error && (
-              <p className="rounded bg-red-950/60 border border-red-800 px-4 py-2.5 text-sm text-red-300">
-                {error}
-              </p>
+              <div className="rounded bg-red-950/60 border border-red-800 px-4 py-3 text-sm text-red-300 space-y-1">
+                <p>{error}</p>
+                {(error.toLowerCase().includes("restricted") ||
+                  error.toLowerCase().includes("limit")) && (
+                  <p className="text-xs text-red-200/80">
+                    Note: Public uploads may be capped or restricted to the site
+                    admin in hosted demo environments. You can still stream any
+                    existing titles in NetStream Originals from the Home page.
+                  </p>
+                )}
+              </div>
             )}
 
             <button
