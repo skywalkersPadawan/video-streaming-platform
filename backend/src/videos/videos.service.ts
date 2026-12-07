@@ -35,6 +35,10 @@ export class VideosService {
     }));
   }
 
+  async countVideos() {
+    return this.prisma.video.count();
+  }
+
   async getVideoById(id: string) {
     const video = await this.prisma.video.findUnique({
       where: { id },
